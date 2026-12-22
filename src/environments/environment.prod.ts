@@ -6,5 +6,5 @@ export const environment: AppEnvironment = {
   production: true,
   useMockBackend: false,
   backendProvider: 'express',
-  apiBaseUrl: '/api',
+  apiBaseUrl: 'https://portfolio-api-sgri.onrender.com/api',
 };
