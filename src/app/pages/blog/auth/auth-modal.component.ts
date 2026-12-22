@@ -2,14 +2,9 @@ import { Component, HostListener, OnDestroy, computed, inject, signal } from '@a
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
-import { HttpAuthService } from '../../../core/auth/http-auth.service';
+import { EmailVerificationMode, HttpAuthService } from '../../../core/auth/http-auth.service';
 
-export type EmailVerificationMode = 'stub' | 'disabled' | 'live';
-
-interface AuthServiceWithVerification extends HttpAuthService {
-  verificationMode?: () => EmailVerificationMode;
-  requiresEmailVerification?: () => boolean;
-}
+export type { EmailVerificationMode };
 
 @Component({
   selector: 'app-auth-modal',
@@ -19,7 +14,7 @@ interface AuthServiceWithVerification extends HttpAuthService {
   styleUrl: './auth-modal.component.css',
 })
 export class AuthModalComponent implements OnDestroy {
-  private readonly httpAuth = inject(HttpAuthService) as AuthServiceWithVerification;
+  private readonly httpAuth = inject(HttpAuthService);
 
   readonly authModalMode = this.httpAuth.authModalMode;
   readonly name = signal('');
@@ -53,10 +48,7 @@ export class AuthModalComponent implements OnDestroy {
 
   openModal(mode: 'login' | 'register' | 'verify-email'): void {
     this.clearMessages();
-    const serviceMode = this.httpAuth.verificationMode?.();
-    if (serviceMode) {
-      this.verificationMode.set(serviceMode);
-    }
+    this.verificationMode.set(this.httpAuth.verificationMode());
     this.httpAuth.openModal(mode);
   }
 
@@ -151,11 +143,10 @@ export class AuthModalComponent implements OnDestroy {
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: (user) => {
-          const modeFromService: EmailVerificationMode =
-            this.httpAuth.verificationMode?.() || 'stub';
+          const modeFromService: EmailVerificationMode = this.httpAuth.verificationMode();
           const isVerified = Boolean((user as { emailVerified?: boolean } | null)?.emailVerified);
           const requiresVerification =
-            this.httpAuth.requiresEmailVerification?.() ??
+            this.httpAuth.requiresEmailVerification() ??
             (modeFromService !== 'disabled' && !isVerified);
 
           this.verificationMode.set(modeFromService);
