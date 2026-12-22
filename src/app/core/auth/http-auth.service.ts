@@ -24,12 +24,18 @@ import {
 } from './auth.models';
 
 export type AuthModalMode = 'login' | 'register' | 'verify-email' | null;
+export type EmailVerificationMode = 'stub' | 'disabled' | 'live';
+
+interface AuthSessionPayload extends Partial<AuthResponse> {
+  accessToken?: string;
+  verificationMode?: EmailVerificationMode;
+  requiresEmailVerification?: boolean;
+}
 
 const ACCESS_TOKEN_KEY = 'helen_k_access_token_v1';
 const REFRESH_TOKEN_KEY = 'helen_k_refresh_token_v1';
 const USER_KEY = 'helen_k_http_user_v1';
 
-// Тимчасово чистимо старі ключі локального мок-auth під час міграції
 const LEGACY_STORAGE_KEYS = ['helen_k_auth_user_v1', 'helen_k_users_db_v1'] as const;
 const SILENT_REFRESH_COOLDOWN_MS = 10_000;
 
@@ -43,6 +49,8 @@ export class HttpAuthService {
   private readonly userSignal = signal<AuthUser | null>(this.readStorage<AuthUser>(USER_KEY));
   private readonly accessTokenSignal = signal<string | null>(this.readToken(ACCESS_TOKEN_KEY));
   private readonly refreshTokenSignal = signal<string | null>(this.readToken(REFRESH_TOKEN_KEY));
+  private readonly verificationModeSignal = signal<EmailVerificationMode>('stub');
+  private readonly requiresEmailVerificationSignal = signal<boolean>(false);
   private readonly loadingSignal = signal(false);
   private readonly errorSignal = signal<string | null>(null);
 
@@ -54,6 +62,8 @@ export class HttpAuthService {
 
   readonly currentUser = this.userSignal.asReadonly();
   readonly accessToken = this.accessTokenSignal.asReadonly();
+  readonly verificationMode = this.verificationModeSignal.asReadonly();
+  readonly requiresEmailVerification = this.requiresEmailVerificationSignal.asReadonly();
   readonly loading = this.loadingSignal.asReadonly();
   readonly error = this.errorSignal.asReadonly();
 
@@ -96,13 +106,13 @@ export class HttpAuthService {
     this.errorSignal.set(null);
 
     return this.http
-      .post<AuthResponse>(`${this.apiBase}/auth/login`, {
+      .post<AuthSessionPayload>(`${this.apiBase}/auth/login`, {
         email: email.trim().toLowerCase(),
         password,
       })
       .pipe(
         tap((res) => this.applySession(res)),
-        map((res) => res.user),
+        map((res) => res.user as AuthUser),
         catchError((err) => this.handleError(err, 'Невірний email або пароль.')),
         finalize(() => this.loadingSignal.set(false))
       );
@@ -113,17 +123,13 @@ export class HttpAuthService {
     this.errorSignal.set(null);
 
     return this.http
-      .post<Partial<AuthResponse>>(`${this.apiBase}/auth/register`, {
+      .post<AuthSessionPayload>(`${this.apiBase}/auth/register`, {
         name: name.trim(),
         email: email.trim().toLowerCase(),
         password,
       })
       .pipe(
-        tap((res) => {
-          if (res.accessToken) {
-            this.applySession(res as Partial<AuthResponse> & { accessToken: string });
-          }
-        }),
+        tap((res) => this.applySession(res)),
         map((res) => res.user ?? null),
         catchError((err) => this.handleError(err, 'Не вдалося зареєструватися.')),
         finalize(() => this.loadingSignal.set(false))
@@ -135,15 +141,14 @@ export class HttpAuthService {
     this.errorSignal.set(null);
 
     return this.http
-      .post<Partial<AuthResponse>>(`${this.apiBase}/auth/verify-email`, {
+      .post<AuthSessionPayload>(`${this.apiBase}/auth/verify-email`, {
         email: email.trim().toLowerCase(),
         code: code.trim(),
       })
       .pipe(
         tap((res) => {
-          if (res.accessToken) {
-            this.applySession(res as Partial<AuthResponse> & { accessToken: string });
-          }
+          this.applySession(res);
+          this.requiresEmailVerificationSignal.set(false);
         }),
         map((res) => res.user ?? null),
         catchError((err) => this.handleError(err, 'Невірний або прострочений код підтвердження.')),
@@ -177,7 +182,7 @@ export class HttpAuthService {
     }
 
     this.refreshInFlight$ = this.http
-      .post<Partial<AuthResponse> & { accessToken: string }>(`${this.apiBase}/auth/refresh`, {
+      .post<AuthSessionPayload>(`${this.apiBase}/auth/refresh`, {
         refreshToken,
       })
       .pipe(
@@ -185,10 +190,14 @@ export class HttpAuthService {
           this.applySession(res);
           this.lastSilentRefreshAt = Date.now();
         }),
-        map((res) => ({
-          accessToken: res.accessToken,
-          refreshToken: res.refreshToken ?? refreshToken,
-        })),
+        map((res) =>
+          res.accessToken
+            ? {
+                accessToken: res.accessToken,
+                refreshToken: res.refreshToken ?? refreshToken,
+              }
+            : null
+        ),
         catchError((err: HttpErrorResponse) => {
           if (err.status === 401 || err.status === 403) {
             this.clearSession();
@@ -332,18 +341,28 @@ export class HttpAuthService {
     );
   }
 
-  private applySession(res: Partial<AuthResponse> & { accessToken: string }): void {
+  private applySession(res: AuthSessionPayload): void {
     const nextUser = res.user ?? this.userSignal();
+    const nextAccess = res.accessToken ?? this.accessTokenSignal();
     const nextRefresh = res.refreshToken ?? this.refreshTokenSignal();
 
+    if (res.verificationMode) {
+      this.verificationModeSignal.set(res.verificationMode);
+    }
+    if (typeof res.requiresEmailVerification === 'boolean') {
+      this.requiresEmailVerificationSignal.set(res.requiresEmailVerification);
+    }
+
     this.userSignal.set(nextUser);
-    this.accessTokenSignal.set(res.accessToken);
+    if (nextAccess) {
+      this.accessTokenSignal.set(nextAccess);
+      this.writeToken(ACCESS_TOKEN_KEY, nextAccess);
+    }
     this.refreshTokenSignal.set(nextRefresh);
 
     if (nextUser) {
       this.writeStorage(USER_KEY, nextUser);
     }
-    this.writeToken(ACCESS_TOKEN_KEY, res.accessToken);
     if (nextRefresh) {
       this.writeToken(REFRESH_TOKEN_KEY, nextRefresh);
     }
@@ -354,6 +373,7 @@ export class HttpAuthService {
     this.userSignal.set(null);
     this.accessTokenSignal.set(null);
     this.refreshTokenSignal.set(null);
+    this.requiresEmailVerificationSignal.set(false);
 
     this.removeStorage(USER_KEY);
     this.removeStorage(ACCESS_TOKEN_KEY);

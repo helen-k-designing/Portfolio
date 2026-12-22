@@ -45,10 +45,22 @@ export class BlogComponent implements OnInit {
   readonly editContent = signal('');
   readonly editCodeSnippet = signal('');
 
+  readonly createTitle = signal('');
+  readonly createCategory = signal<string>('frontend');
+  readonly createExcerpt = signal('');
+  readonly createContent = signal('');
+  readonly createCodeSnippet = signal('');
+  readonly createImageUrl = signal('');
+  readonly createTags = signal('');
+  readonly createError = signal<string | null>(null);
+
   constructor() {
     this.destroyRef.onDestroy(() => {
       if (this.blogService.activePost() !== null) {
         this.blogService.closePost();
+      }
+      if (this.blogService.isCreateModalOpen()) {
+        this.blogService.closeCreateModal();
       }
     });
   }
@@ -68,12 +80,61 @@ export class BlogComponent implements OnInit {
 
   logout(): void {
     this.isProfileModalOpen.set(false);
+    this.blogService.closeCreateModal();
     this.httpAuth.logout().subscribe({ error: () => {} });
   }
 
   onLikeClick(event: Event, postId: number | string): void {
     event.stopPropagation();
     this.blogService.toggleLike(postId);
+  }
+
+  openCreatePostModal(): void {
+    if (!this.canManagePosts()) {
+      return;
+    }
+    this.createTitle.set('');
+    this.createCategory.set('frontend');
+    this.createExcerpt.set('');
+    this.createContent.set('');
+    this.createCodeSnippet.set('');
+    this.createImageUrl.set('');
+    this.createTags.set('');
+    this.createError.set(null);
+    this.blogService.openCreateModal();
+  }
+
+  closeCreatePostModal(): void {
+    this.createError.set(null);
+    this.blogService.closeCreateModal();
+  }
+
+  submitCreatePost(): void {
+    if (!this.canManagePosts()) {
+      return;
+    }
+
+    const title = this.createTitle().trim();
+    const excerpt = this.createExcerpt().trim();
+    const contentText = this.createContent().trim();
+
+    if (!title || !excerpt || !contentText) {
+      this.createError.set('Заповніть заголовок, короткий опис і текст статті.');
+      return;
+    }
+
+    this.createError.set(null);
+    const created = this.blogService.createPost({
+      title,
+      category: this.createCategory(),
+      excerpt,
+      contentText,
+      codeSnippet: this.createCodeSnippet(),
+      imageUrl: this.createImageUrl(),
+      tagsText: this.createTags(),
+    });
+
+    this.blogService.openPost(created);
   }
 
   beginEdit(post: BlogPost): void {

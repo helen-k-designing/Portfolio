@@ -21,23 +21,24 @@
       "bio": "Модератор контенту"
     },
     {
-      "id": "u_dev",
-      "name": "Developer Demo",
-      "firstName": "Developer",
-      "lastName": "Demo",
-      "email": "dev@local.demo",
-      "password": "password123",
-      "role": "developer",
-      "bio": "Розробник"
+      "id": "u_1797909513048",
+      "name": "Олена",
+      "firstName": "Олена",
+      "email": "helen.kravtsova87@gmail.com",
+      "password": "123456",
+      "role": "admin",
+      "emailVerified": true,
+      "bio": ""
     },
     {
-      "id": "u_1797631260408",
+      "id": "u_1797909560207",
       "name": "Helen Kravtsova",
       "firstName": "Helen",
       "lastName": "Kravtsova",
       "email": "helen.k.designing@gmail.com",
-      "password": "09876",
+      "password": "098765",
       "role": "developer",
+      "emailVerified": true,
       "bio": ""
     }
   ],
@@ -68,16 +69,21 @@
       "token": "4f605698122d09580f8a379de339333f2597a872a7dbca11ef90cdd9ff9356bb",
       "userId": "u_user",
       "expiresAt": 1798243064289
+    },
+    {
+      "token": "8367284a407db46360c4910dde17aae9f9f479983f1ee70efaa7dbd7a5dfa6ad",
+      "userId": "u_1797909513048",
+      "expiresAt": 1798515008621
     }
   ],
   "emailVerifications": [
     {
       "email": "helen.kravtsova87@gmail.com",
-      "salt": "4bd516df9040c4b2ddfdd24daebebae7",
-      "codeHash": "b7e3af98a1c82e78a5655331e9b3dcb581f4c789f48f8cee3be8cc4461fecaad",
-      "expiresAt": 1797901416162,
+      "salt": "e44201c41451edd4cf4e30a491c514e3",
+      "codeHash": "39d4b952b9634f6e2fe9e4a2d07879e10455c17336feb14d3a185dd3c968346b",
+      "expiresAt": 1797910308894,
       "attempts": 0,
-      "resendAvailableAt": 1797900576162
+      "resendAvailableAt": 1797909468894
     }
   ]
 }

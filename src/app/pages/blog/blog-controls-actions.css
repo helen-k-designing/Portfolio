@@ -77,6 +77,11 @@
   background: transparent;
 }
 
+.admin-create-btn {
+  white-space: nowrap;
+}
+
+
 .card-actions {
   display: flex;
   align-items: center;

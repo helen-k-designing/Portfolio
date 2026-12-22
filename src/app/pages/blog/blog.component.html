@@ -37,6 +37,15 @@
         </div>
 
         <div class="auth-status-bar">
+          @if (canManagePosts()) {
+            <button
+              type="button"
+              class="pill-btn active admin-create-btn"
+              (click)="openCreatePostModal()">
+              + Нова стаття
+            </button>
+          }
+
           @if (httpAuth.currentUser(); as user) {
             <button
               type="button"
@@ -136,6 +145,124 @@
       }
     </div>
   </div>
+
+  <!-- Модальне вікно створення нової статті (адмін / розробник) -->
+  @if (canManagePosts() && blogService.isCreateModalOpen()) {
+    <div class="modal-backdrop" (click)="closeCreatePostModal()">
+      <div
+        class="modal-content create-post-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Нова стаття"
+        (click)="$event.stopPropagation()">
+        <button type="button" class="close-btn" (click)="closeCreatePostModal()">✕</button>
+
+        <h2 class="modal-title">Нова стаття</h2>
+
+        <form class="admin-edit-form modal-create-form" (ngSubmit)="submitCreatePost()">
+          <label class="field-label">
+            Заголовок
+            <input
+              type="text"
+              class="field-input"
+              name="createTitle"
+              placeholder="Назва публікації"
+              [ngModel]="createTitle()"
+              (ngModelChange)="createTitle.set($event); createError.set(null)"
+              required />
+          </label>
+
+          <label class="field-label">
+            Категорія
+            <select
+              class="field-input"
+              name="createCategory"
+              [ngModel]="createCategory()"
+              (ngModelChange)="createCategory.set($event)">
+              @for (cat of blogService.categories; track cat.id) {
+                @if (cat.id !== 'all') {
+                  <option [value]="cat.id">{{ cat.label }}</option>
+                }
+              }
+            </select>
+          </label>
+
+          <label class="field-label">
+            Короткий опис (excerpt)
+            <textarea
+              rows="2"
+              class="field-textarea"
+              name="createExcerpt"
+              placeholder="Короткий анонс для картки в списку"
+              [ngModel]="createExcerpt()"
+              (ngModelChange)="createExcerpt.set($event); createError.set(null)"
+              required></textarea>
+          </label>
+
+          <label class="field-label">
+            Текст статті (абзаци розділяйте порожнім рядком)
+            <textarea
+              rows="6"
+              class="field-textarea"
+              name="createContent"
+              placeholder="Перший абзац...
+
+Другий абзац..."
+              [ngModel]="createContent()"
+              (ngModelChange)="createContent.set($event); createError.set(null)"
+              required></textarea>
+          </label>
+
+          <label class="field-label">
+            URL зображення (необов’язково)
+            <input
+              type="url"
+              class="field-input"
+              name="createImageUrl"
+              placeholder="https://..."
+              [ngModel]="createImageUrl()"
+              (ngModelChange)="createImageUrl.set($event)" />
+          </label>
+
+          <label class="field-label">
+            Теги через кому (необов’язково)
+            <input
+              type="text"
+              class="field-input"
+              name="createTags"
+              placeholder="Angular, UI/UX, Signals"
+              [ngModel]="createTags()"
+              (ngModelChange)="createTags.set($event)" />
+          </label>
+
+          <label class="field-label">
+            Фрагмент коду (необов’язково)
+            <textarea
+              rows="4"
+              class="field-textarea code-input"
+              name="createCodeSnippet"
+              placeholder="const example = true;"
+              [ngModel]="createCodeSnippet()"
+              (ngModelChange)="createCodeSnippet.set($event)"></textarea>
+          </label>
+
+          @if (createError()) {
+            <p class="create-post-error" role="alert">{{ createError() }}</p>
+          }
+
+          <div class="admin-form-actions">
+            <button type="submit" class="pill-btn active">Опублікувати</button>
+            <button
+              type="button"
+              class="pill-btn ghost-btn"
+              (click)="closeCreatePostModal()">
+              Скасувати
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
 
   <!-- Модальне вікно для читання статті, дій адміна та коментарів -->
   @if (blogService.activePost(); as post) {

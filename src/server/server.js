@@ -8,34 +8,109 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DB_PATH = path.join(__dirname, 'db.json');
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 const ALLOWED_ROLES = ['user', 'admin', 'developer'];
 const ACCESS_TTL_MS = 15 * 60 * 1000;
 const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const OTP_TTL_MS = 15 * 60 * 1000;
-const OTP_MAX_ATTEMPTS = 5;
-const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
+
+// 'stub' (за замовчуванням для демо/портфоліо без домену) | 'disabled' | 'live'
+const EMAIL_VERIFICATION_MODE = ['stub', 'disabled', 'live'].includes(
+  String(process.env.EMAIL_VERIFICATION_MODE || '').toLowerCase()
+)
+  ? String(process.env.EMAIL_VERIFICATION_MODE).toLowerCase()
+  : 'stub';
+
+const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
+const MAIL_FROM = process.env.MAIL_FROM || 'Onboarding <onboarding@resend.dev>';
+
+const ALLOWED_ORIGINS = String(process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
 
 const app = express();
-app.use(cors());
-app.use(express.json());
+app.disable('x-powered-by');
+
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      if (ALLOWED_ORIGINS.length > 0) {
+        return callback(null, ALLOWED_ORIGINS.includes(origin));
+      }
+      const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+      return callback(null, isLocal);
+    },
+  })
+);
+app.use(express.json({ limit: '100kb' }));
 
 const sessions = new Map();
 let writeQueue = Promise.resolve();
-let cachedTransporter = null;
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+function verifyPassword(password, storedHash) {
+  if (!storedHash || typeof storedHash !== 'string') {
+    return { valid: false, needsMigration: false };
+  }
+
+  const parts = storedHash.split('$');
+  if (parts.length === 3 && parts[0] === 'scrypt') {
+    const [, salt, expectedHex] = parts;
+    const expected = Buffer.from(expectedHex, 'hex');
+    const actual = crypto.scryptSync(password, salt, expected.length);
+    if (expected.length !== actual.length) {
+      return { valid: false, needsMigration: false };
+    }
+    return {
+      valid: crypto.timingSafeEqual(expected, actual),
+      needsMigration: false,
+    };
+  }
+
+  // Сумісність зі старими незахешованими записами в локальному db.json
+  const plainBuf = Buffer.from(storedHash, 'utf8');
+  const inputBuf = Buffer.from(password, 'utf8');
+  if (plainBuf.length !== inputBuf.length) {
+    return { valid: false, needsMigration: false };
+  }
+  return {
+    valid: crypto.timingSafeEqual(plainBuf, inputBuf),
+    needsMigration: true,
+  };
+}
 
 async function readDb() {
-  const raw = await fs.readFile(DB_PATH, 'utf8');
-  const parsed = JSON.parse(raw);
-  return {
-    users: Array.isArray(parsed.users) ? parsed.users : [],
-    posts: Array.isArray(parsed.posts) ? parsed.posts : [],
-    refreshTokens: Array.isArray(parsed.refreshTokens) ? parsed.refreshTokens : [],
-    emailVerifications: Array.isArray(parsed.emailVerifications)
-      ? parsed.emailVerifications
-      : [],
-  };
+  try {
+    const raw = await fs.readFile(DB_PATH, 'utf8');
+    const parsed = JSON.parse(raw);
+    return {
+      users: Array.isArray(parsed.users) ? parsed.users : [],
+      posts: Array.isArray(parsed.posts) ? parsed.posts : [],
+      refreshTokens: Array.isArray(parsed.refreshTokens) ? parsed.refreshTokens : [],
+      emailVerifications: Array.isArray(parsed.emailVerifications)
+        ? parsed.emailVerifications
+        : [],
+    };
+  } catch (err) {
+    if (err?.code === 'ENOENT') {
+      return { users: [], posts: [], refreshTokens: [], emailVerifications: [] };
+    }
+    throw err;
+  }
 }
 
 function updateDb(mutator) {
@@ -49,81 +124,14 @@ function updateDb(mutator) {
 }
 
 function toPublicUser(user) {
-  const { password, ...safeUser } = user;
+  const { password, passwordHash, ...safeUser } = user;
+  const emailVerified =
+    EMAIL_VERIFICATION_MODE === 'disabled' ? true : Boolean(user.emailVerified);
   return {
     ...safeUser,
-    emailVerified: safeUser.emailVerified !== false,
+    emailVerified,
+    verificationMode: EMAIL_VERIFICATION_MODE,
   };
-}
-
-function generateOtpCode() {
-  return String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
-}
-
-function hashOtp(email, code, salt) {
-  return crypto
-    .createHash('sha256')
-    .update(`${email.toLowerCase()}:${code}:${salt}`)
-    .digest('hex');
-}
-
-async function getMailTransporter() {
-  if (cachedTransporter) return cachedTransporter;
-
-  const host = process.env.SMTP_HOST;
-  const port = Number(process.env.SMTP_PORT || 587);
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
-
-  if (!host || !user || !pass) {
-    return null;
-  }
-
-  try {
-    const nodemailerModule = await import('nodemailer');
-    const nodemailer = nodemailerModule.default ?? nodemailerModule;
-    cachedTransporter = nodemailer.createTransport({
-      host,
-      port,
-      secure: port === 465,
-      auth: { user, pass },
-    });
-    return cachedTransporter;
-  } catch {
-    console.warn('[MAIL] nodemailer не встановлено — використовується консольний fallback.');
-    return null;
-  }
-}
-
-async function sendVerificationOtpEmail(email, name, otpCode) {
-  console.log(`[OTP] Verification code for ${email}: ${otpCode}`);
-
-  const transporter = await getMailTransporter();
-  if (!transporter) {
-    return { delivered: false, channel: 'console' };
-  }
-
-  const from = process.env.MAIL_FROM || process.env.SMTP_USER;
-
-  await transporter.sendMail({
-    from,
-    to: email,
-    subject: 'Код підтвердження email — Helen K Designing',
-    text: `Вітаємо, ${name}! Ваш код підтвердження: ${otpCode}. Він дійсний 15 хвилин.`,
-    html: `
-      <div style="font-family: Arial, sans-serif; line-height: 1.5; color: #23133d;">
-        <h2 style="margin: 0 0 12px;">Підтвердження email</h2>
-        <p>Вітаємо, <strong>${name}</strong>!</p>
-        <p>Ваш 6-значний код підтвердження:</p>
-        <div style="font-size: 28px; font-weight: 700; letter-spacing: 6px; margin: 16px 0;">
-          ${otpCode}
-        </div>
-        <p style="font-size: 13px; color: #555;">Код дійсний 15 хвилин.</p>
-      </div>
-    `,
-  });
-
-  return { delivered: true, channel: 'smtp' };
 }
 
 function issueTokens(user) {
@@ -185,6 +193,55 @@ function requireRole(...allowedRoles) {
   };
 }
 
+async function dispatchVerificationNotice(email) {
+  if (EMAIL_VERIFICATION_MODE === 'disabled') {
+    return { sent: false, mode: 'disabled' };
+  }
+
+  if (EMAIL_VERIFICATION_MODE === 'stub') {
+    return {
+      sent: false,
+      mode: 'stub',
+      reason: 'domain_pending',
+    };
+  }
+
+  if (!RESEND_API_KEY) {
+    return {
+      sent: false,
+      mode: 'stub',
+      reason: 'missing_api_key',
+    };
+  }
+
+  const code = String(crypto.randomInt(100000, 1000000));
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: MAIL_FROM,
+      to: [email],
+      subject: 'Код підтвердження email',
+      text: `Ваш код підтвердження: ${code}`,
+    }),
+  });
+
+  if (!response.ok) {
+    const details = await response.text().catch(() => '');
+    console.warn(`[MAIL] Resend error (${response.status}): ${details}`);
+    return {
+      sent: false,
+      mode: 'stub',
+      reason: 'provider_rejected',
+    };
+  }
+
+  return { sent: true, mode: 'live' };
+}
+
 app.get('/api/posts', async (_req, res) => {
   const db = await readDb();
   res.json(db.posts || []);
@@ -195,7 +252,7 @@ app.post('/api/auth/register', async (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
 
-  if (!name || !email || password.length < 4) {
+  if (!name || !email || password.length < 6) {
     return res.status(400).json({ message: 'Некоректні дані реєстрації.' });
   }
 
@@ -205,128 +262,42 @@ app.post('/api/auth/register', async (req, res) => {
   }
 
   const parts = name.split(/\s+/);
+  const autoVerified = EMAIL_VERIFICATION_MODE === 'disabled';
+
   const newUser = {
     id: `u_${Date.now()}`,
     name,
     firstName: parts[0] || name,
     lastName: parts.slice(1).join(' ') || undefined,
     email,
-    password,
+    passwordHash: hashPassword(password),
     role: 'user',
-    emailVerified: false,
+    emailVerified: autoVerified,
     bio: '',
   };
 
-  const otpCode = generateOtpCode();
-  const salt = crypto.randomBytes(16).toString('hex');
+  const tokens = issueTokens(newUser);
   const now = Date.now();
 
   await updateDb((draft) => {
     draft.users.push(newUser);
-    draft.emailVerifications = draft.emailVerifications.filter(
-      (item) => item.email !== email
-    );
-    draft.emailVerifications.push({
-      email,
-      salt,
-      codeHash: hashOtp(email, otpCode, salt),
-      expiresAt: now + OTP_TTL_MS,
-      attempts: 0,
-      resendAvailableAt: now + OTP_RESEND_COOLDOWN_MS,
-    });
-  });
-
-  let mailStatus = { delivered: false, channel: 'console' };
-  try {
-    mailStatus = await sendVerificationOtpEmail(email, name, otpCode);
-  } catch (err) {
-    console.error('[MAIL] Помилка надсилання OTP:', err);
-  }
-
-  res.status(202).json({
-    requiresEmailVerification: true,
-    email,
-    message: mailStatus.delivered
-      ? 'Код підтвердження надіслано на вашу пошту.'
-      : 'SMTP не налаштовано — код виведено в консоль сервера.',
-    ...(process.env.NODE_ENV !== 'production' ? { debugOtp: otpCode } : {}),
-  });
-});
-
-app.post('/api/auth/verify-email', async (req, res) => {
-  const email = String(req.body?.email || '').trim().toLowerCase();
-  const code = String(req.body?.code || '').trim();
-
-  if (!email || !/^\d{6}$/.test(code)) {
-    return res.status(400).json({ message: 'Введіть коректний 6-значний код.' });
-  }
-
-  const now = Date.now();
-  const db = await readDb();
-  const user = db.users.find((u) => u.email.toLowerCase() === email);
-  if (!user) {
-    return res.status(404).json({ message: 'Користувача не знайдено.' });
-  }
-
-  const record = db.emailVerifications.find((item) => item.email === email);
-  if (!record) {
-    return res.status(400).json({ message: 'Код не знайдено. Запитайте новий код.' });
-  }
-
-  if (record.expiresAt <= now) {
-    await updateDb((draft) => {
-      draft.emailVerifications = draft.emailVerifications.filter(
-        (item) => item.email !== email
-      );
-    });
-    return res.status(400).json({ message: 'Термін дії коду минув. Запитайте новий.' });
-  }
-
-  if (record.attempts >= OTP_MAX_ATTEMPTS) {
-    return res
-      .status(429)
-      .json({ message: 'Перевищено ліміт спроб. Запитайте новий код.' });
-  }
-
-  const incomingHash = hashOtp(email, code, record.salt);
-  const incomingBuf = Buffer.from(incomingHash, 'hex');
-  const expectedBuf = Buffer.from(record.codeHash, 'hex');
-  const isMatch =
-    incomingBuf.length === expectedBuf.length &&
-    crypto.timingSafeEqual(incomingBuf, expectedBuf);
-
-  if (!isMatch) {
-    await updateDb((draft) => {
-      const target = draft.emailVerifications.find((item) => item.email === email);
-      if (target) target.attempts += 1;
-    });
-    return res.status(400).json({ message: 'Невірний код підтвердження.' });
-  }
-
-  const tokens = issueTokens(user);
-  let verifiedPublicUser = null;
-
-  await updateDb((draft) => {
-    const targetUser = draft.users.find((u) => u.id === user.id);
-    if (targetUser) {
-      targetUser.emailVerified = true;
-      verifiedPublicUser = toPublicUser(targetUser);
-    }
-    draft.emailVerifications = draft.emailVerifications.filter(
-      (item) => item.email !== email
-    );
     draft.refreshTokens = draft.refreshTokens.filter((item) => item.expiresAt > now);
     draft.refreshTokens.push({
       token: tokens.refreshToken,
-      userId: user.id,
+      userId: newUser.id,
       expiresAt: tokens.refreshExpiresAt,
     });
   });
 
-  res.json({
-    user: verifiedPublicUser ?? toPublicUser({ ...user, emailVerified: true }),
+  const delivery = await dispatchVerificationNotice(email);
+
+  res.status(201).json({
+    user: toPublicUser(newUser),
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken,
+    requiresEmailVerification: EMAIL_VERIFICATION_MODE !== 'disabled',
+    verificationMode: delivery.mode,
+    verificationReason: delivery.reason || null,
   });
 });
 
@@ -336,55 +307,41 @@ app.post('/api/auth/resend-verification', async (req, res) => {
     return res.status(400).json({ message: 'Вкажіть email.' });
   }
 
-  const now = Date.now();
-  const db = await readDb();
-  const user = db.users.find((u) => u.email.toLowerCase() === email);
-  if (!user) {
-    return res.status(404).json({ message: 'Користувача не знайдено.' });
+  const delivery = await dispatchVerificationNotice(email);
+  res.json({
+    ok: true,
+    sent: delivery.sent,
+    verificationMode: delivery.mode,
+    verificationReason: delivery.reason || null,
+    message:
+      delivery.mode === 'stub'
+        ? 'Надсилання листів тимчасово на паузі (очікується підключення домену). Можна продовжити в демо-режимі.'
+        : 'Запит на повторну відправку оброблено.',
+  });
+});
+
+app.post('/api/auth/verify-email', async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (!email) {
+    return res.status(400).json({ message: 'Вкажіть email.' });
   }
 
-  if (user.emailVerified !== false) {
-    return res.status(400).json({ message: 'Email уже підтверджено.' });
-  }
-
-  const existing = db.emailVerifications.find((item) => item.email === email);
-  if (existing && existing.resendAvailableAt > now) {
-    const waitSeconds = Math.ceil((existing.resendAvailableAt - now) / 1000);
-    return res
-      .status(429)
-      .json({ message: `Зачекайте ${waitSeconds}с перед повторною надсилкою.` });
-  }
-
-  const otpCode = generateOtpCode();
-  const salt = crypto.randomBytes(16).toString('hex');
-
+  let updatedUser = null;
   await updateDb((draft) => {
-    draft.emailVerifications = draft.emailVerifications.filter(
-      (item) => item.email !== email
-    );
-    draft.emailVerifications.push({
-      email,
-      salt,
-      codeHash: hashOtp(email, otpCode, salt),
-      expiresAt: now + OTP_TTL_MS,
-      attempts: 0,
-      resendAvailableAt: now + OTP_RESEND_COOLDOWN_MS,
-    });
+    const target = draft.users.find((u) => u.email.toLowerCase() === email);
+    if (!target) return;
+    target.emailVerified = true;
+    updatedUser = target;
   });
 
-  let mailStatus = { delivered: false, channel: 'console' };
-  try {
-    mailStatus = await sendVerificationOtpEmail(email, user.name || email, otpCode);
-  } catch (err) {
-    console.error('[MAIL] Помилка повторного надсилання OTP:', err);
+  if (!updatedUser) {
+    return res.status(404).json({ message: 'Користувача не знайдено.' });
   }
 
   res.json({
     ok: true,
-    message: mailStatus.delivered
-      ? 'Новий код надіслано.'
-      : 'SMTP не налаштовано — новий код виведено в консоль сервера.',
-    ...(process.env.NODE_ENV !== 'production' ? { debugOtp: otpCode } : {}),
+    user: toPublicUser(updatedUser),
+    verificationMode: EMAIL_VERIFICATION_MODE,
   });
 });
 
@@ -393,19 +350,20 @@ app.post('/api/auth/login', async (req, res) => {
   const password = String(req.body?.password || '');
 
   const db = await readDb();
-  const user = db.users.find(
-    (u) => u.email.toLowerCase() === email && u.password === password
-  );
+  const user = db.users.find((u) => u.email.toLowerCase() === email);
+  const storedSecret = user?.passwordHash ?? user?.password ?? '';
+  const check = verifyPassword(password, storedSecret);
 
-  if (!user) {
+  if (!user || !check.valid) {
     return res.status(401).json({ message: 'Невірний email або пароль.' });
   }
 
-  if (user.emailVerified === false) {
-    return res.status(403).json({
-      code: 'EMAIL_NOT_VERIFIED',
-      email: user.email,
-      message: 'Підтвердіть email перед входом.',
+  if (check.needsMigration) {
+    await updateDb((draft) => {
+      const target = draft.users.find((u) => u.id === user.id);
+      if (!target) return;
+      target.passwordHash = hashPassword(password);
+      delete target.password;
     });
   }
 
@@ -424,6 +382,7 @@ app.post('/api/auth/login', async (req, res) => {
     user: toPublicUser(user),
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken,
+    verificationMode: EMAIL_VERIFICATION_MODE,
   });
 });
 
@@ -524,16 +483,20 @@ app.patch('/api/profile/password', verifyAccessToken, async (req, res) => {
   const currentPassword = String(req.body?.currentPassword || '');
   const newPassword = String(req.body?.newPassword || '');
 
-  if (req.user.password !== currentPassword) {
+  const storedSecret = req.user.passwordHash ?? req.user.password ?? '';
+  if (!verifyPassword(currentPassword, storedSecret).valid) {
     return res.status(400).json({ message: 'Невірний поточний пароль.' });
   }
-  if (newPassword.length < 4) {
-    return res.status(400).json({ message: 'Новий пароль має бути від 4 символів.' });
+  if (newPassword.length < 6) {
+    return res.status(400).json({ message: 'Новий пароль має бути від 6 символів.' });
   }
 
   await updateDb((draft) => {
     const target = draft.users.find((u) => u.id === req.user.id);
-    if (target) target.password = newPassword;
+    if (target) {
+      target.passwordHash = hashPassword(newPassword);
+      delete target.password;
+    }
   });
 
   res.json({ ok: true });
@@ -583,5 +546,7 @@ app.patch(
 );
 
 app.listen(PORT, () => {
-  console.log(`API server running on http://localhost:${PORT}`);
+  console.log(
+    `API server running on http://localhost:${PORT} (email verification: ${EMAIL_VERIFICATION_MODE})`
+  );
 });

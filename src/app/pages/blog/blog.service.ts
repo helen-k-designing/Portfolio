@@ -12,6 +12,16 @@ export interface BlogCategoryOption {
   label: string;
 }
 
+export interface CreateBlogPostInput {
+  title: string;
+  excerpt: string;
+  category: BlogCategory | string;
+  contentText: string;
+  codeSnippet?: string;
+  imageUrl?: string;
+  tagsText?: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -24,11 +34,12 @@ export class BlogService implements OnDestroy {
   private readonly postsSignal = signal<BlogPost[]>(BLOG_POSTS);
   private readonly likedPostIdsSignal = signal<string[]>([]);
 
-  // 2. Стан фільтрів, редагування та активної статті
+  // 2. Стан фільтрів, редагування, створення та активної статті
   readonly selectedCategory = signal<BlogCategory>('all');
   readonly searchQuery = signal<string>('');
   readonly activePost = signal<BlogPost | null>(null);
   readonly editingPostId = signal<number | string | null>(null);
+  readonly isCreateModalOpen = signal<boolean>(false);
 
   // Збережений стан overflow до блокування модалкою
   private previousBodyOverflow: string | null = null;
@@ -106,6 +117,7 @@ export class BlogService implements OnDestroy {
     this.likedPostIdsSignal.set([]);
     this.resetFilters();
     this.closePost();
+    this.closeCreateModal();
   }
 
   // 7. Перевірка чи поставив поточний гість/користувач лайк на пост
@@ -174,8 +186,9 @@ export class BlogService implements OnDestroy {
     this.searchQuery.set('');
   }
 
-  // 10. Керування модалкою читання статті на сторінці Блогу
+  // 10. Керування модалками читання та створення статті на сторінці Блогу
   openPost(post: BlogPost): void {
+    this.isCreateModalOpen.set(false);
     this.editingPostId.set(null);
     this.activePost.set(post);
     this.lockBodyScroll();
@@ -184,7 +197,23 @@ export class BlogService implements OnDestroy {
   closePost(): void {
     this.editingPostId.set(null);
     this.activePost.set(null);
-    this.unlockBodyScroll();
+    if (!this.isCreateModalOpen()) {
+      this.unlockBodyScroll();
+    }
+  }
+
+  openCreateModal(): void {
+    this.editingPostId.set(null);
+    this.activePost.set(null);
+    this.isCreateModalOpen.set(true);
+    this.lockBodyScroll();
+  }
+
+  closeCreateModal(): void {
+    this.isCreateModalOpen.set(false);
+    if (!this.activePost()) {
+      this.unlockBodyScroll();
+    }
   }
 
   startEditPost(postId: number | string): void {
@@ -195,7 +224,60 @@ export class BlogService implements OnDestroy {
     this.editingPostId.set(null);
   }
 
-  // 11. Редагування та видалення постів (викликається з UI лише для admin)
+  // 11. Створення, редагування та видалення постів (викликається з UI лише для admin/developer)
+  createPost(input: CreateBlogPostInput): BlogPost {
+    const title = input.title.trim();
+    const excerpt = input.excerpt.trim();
+    const category = input.category || 'frontend';
+    const categoryOption = this.categories.find((c) => c.id === category);
+    const paragraphs = input.contentText
+      .split(/\n\s*\n/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+
+    const wordsCount = paragraphs.join(' ').trim().split(/\s+/).filter(Boolean).length;
+    const readMinutes = Math.max(1, Math.round(wordsCount / 180));
+
+    const tags = (input.tagsText || '')
+      .split(',')
+      .map((t) => t.replace(/^#/, '').trim())
+      .filter(Boolean);
+
+    const formattedDate = new Intl.DateTimeFormat('uk-UA', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }).format(new Date());
+
+    const imageUrl = input.imageUrl?.trim() ? input.imageUrl.trim() : undefined;
+    const codeSnippet = input.codeSnippet?.trim() ? input.codeSnippet : undefined;
+
+    const newPost: BlogPost = {
+      id: `post_${Date.now()}`,
+      title,
+      excerpt,
+      content: paragraphs.length > 0 ? paragraphs : [excerpt],
+      codeSnippet,
+      category,
+      categoryLabel:
+        categoryOption && categoryOption.id !== 'all'
+          ? categoryOption.label
+          : 'Frontend',
+      date: formattedDate,
+      readTime: `${readMinutes} хв`,
+      imageUrl,
+      tags: tags.length > 0 ? tags : ['Блог'],
+      likes: 0,
+    };
+
+    const updatedPosts = [newPost, ...this.postsSignal()];
+    this.postsSignal.set(updatedPosts);
+    void this.storage.savePosts(updatedPosts);
+    this.closeCreateModal();
+
+    return newPost;
+  }
+
   updatePost(
     postId: number | string,
     changes: {

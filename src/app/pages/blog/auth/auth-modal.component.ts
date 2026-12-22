@@ -1,8 +1,15 @@
-import { Component, HostListener, OnDestroy, inject, signal } from '@angular/core';
+import { Component, HostListener, OnDestroy, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { HttpAuthService } from '../../../core/auth/http-auth.service';
+
+export type EmailVerificationMode = 'stub' | 'disabled' | 'live';
+
+interface AuthServiceWithVerification extends HttpAuthService {
+  verificationMode?: () => EmailVerificationMode;
+  requiresEmailVerification?: () => boolean;
+}
 
 @Component({
   selector: 'app-auth-modal',
@@ -12,7 +19,7 @@ import { HttpAuthService } from '../../../core/auth/http-auth.service';
   styleUrl: './auth-modal.component.css',
 })
 export class AuthModalComponent implements OnDestroy {
-  private readonly httpAuth = inject(HttpAuthService);
+  private readonly httpAuth = inject(HttpAuthService) as AuthServiceWithVerification;
 
   readonly authModalMode = this.httpAuth.authModalMode;
   readonly name = signal('');
@@ -21,12 +28,15 @@ export class AuthModalComponent implements OnDestroy {
   readonly confirmPassword = signal('');
   readonly pendingEmail = signal('');
   readonly verificationCode = signal('');
+  readonly verificationMode = signal<EmailVerificationMode>('stub');
   readonly showPassword = signal(false);
   readonly showConfirmPassword = signal(false);
   readonly isSubmitting = signal(false);
   readonly resendCooldown = signal(0);
   readonly infoMessage = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
+
+  readonly isStubVerification = computed(() => this.verificationMode() === 'stub');
 
   private cooldownTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -43,6 +53,10 @@ export class AuthModalComponent implements OnDestroy {
 
   openModal(mode: 'login' | 'register' | 'verify-email'): void {
     this.clearMessages();
+    const serviceMode = this.httpAuth.verificationMode?.();
+    if (serviceMode) {
+      this.verificationMode.set(serviceMode);
+    }
     this.httpAuth.openModal(mode);
   }
 
@@ -74,7 +88,7 @@ export class AuthModalComponent implements OnDestroy {
 
   submit(mode: 'login' | 'register' | 'verify-email'): void {
     if (mode === 'verify-email') {
-      this.verifyCode();
+      this.verifyCode(this.isStubVerification());
       return;
     }
 
@@ -125,7 +139,7 @@ export class AuthModalComponent implements OnDestroy {
             this.resetTransientState();
             this.httpAuth.closeModal();
           },
-          error: (err) => {
+          error: (err: { message?: string }) => {
             this.errorMessage.set(err?.message || 'Помилка автентифікації.');
           },
         });
@@ -136,37 +150,63 @@ export class AuthModalComponent implements OnDestroy {
       .register(trimmedName, trimmedEmail, rawPassword)
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
-        next: () => {
-          this.pendingEmail.set(trimmedEmail);
-          this.verificationCode.set('');
+        next: (user) => {
+          const modeFromService: EmailVerificationMode =
+            this.httpAuth.verificationMode?.() || 'stub';
+          const isVerified = Boolean((user as { emailVerified?: boolean } | null)?.emailVerified);
+          const requiresVerification =
+            this.httpAuth.requiresEmailVerification?.() ??
+            (modeFromService !== 'disabled' && !isVerified);
+
+          this.verificationMode.set(modeFromService);
           this.password.set('');
           this.confirmPassword.set('');
           this.showPassword.set(false);
           this.showConfirmPassword.set(false);
-          this.infoMessage.set('Ми надіслали код підтвердження на вашу пошту.');
-          this.startResendCooldown(60);
+
+          if (!requiresVerification || modeFromService === 'disabled') {
+            this.resetAllFields();
+            this.resetTransientState();
+            this.httpAuth.closeModal();
+            return;
+          }
+
+          this.pendingEmail.set(trimmedEmail);
+          this.verificationCode.set('');
+
+          if (modeFromService === 'stub') {
+            this.infoMessage.set(
+              'OTP-логіка активна на бекенді, але жива розсилка листів тимчасово на паузі (очікується підключення домену).'
+            );
+          } else {
+            this.infoMessage.set('Ми надіслали код підтвердження на вашу пошту.');
+            this.startResendCooldown(60);
+          }
+
           this.httpAuth.openModal('verify-email');
         },
-        error: (err) => {
+        error: (err: { message?: string }) => {
           this.errorMessage.set(err?.message || 'Не вдалося зареєструватися.');
         },
       });
   }
 
-  verifyCode(): void {
+  verifyCode(forceDemoStub = false): void {
     if (this.isSubmitting()) return;
 
     this.clearMessages();
 
-    const targetEmail = this.pendingEmail().trim().toLowerCase() || this.email().trim().toLowerCase();
+    const targetEmail =
+      this.pendingEmail().trim().toLowerCase() || this.email().trim().toLowerCase();
     const code = this.verificationCode().trim();
+    const useStub = forceDemoStub || this.isStubVerification();
 
     if (!targetEmail) {
       this.errorMessage.set('Не вказано email для підтвердження.');
       return;
     }
 
-    if (!/^\d{6}$/.test(code)) {
+    if (!useStub && !/^\d{6}$/.test(code)) {
       this.errorMessage.set('Введіть 6-значний код з email.');
       return;
     }
@@ -174,7 +214,7 @@ export class AuthModalComponent implements OnDestroy {
     this.isSubmitting.set(true);
 
     this.httpAuth
-      .verifyEmail(targetEmail, code)
+      .verifyEmail(targetEmail, useStub ? 'stub-demo' : code)
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: () => {
@@ -184,16 +224,17 @@ export class AuthModalComponent implements OnDestroy {
           this.resendCooldown.set(0);
           this.httpAuth.closeModal();
         },
-        error: (err) => {
+        error: (err: { message?: string }) => {
           this.errorMessage.set(err?.message || 'Не вдалося підтвердити email.');
         },
       });
   }
 
   resendCode(): void {
-    if (this.isSubmitting() || this.resendCooldown() > 0) return;
+    if (this.isSubmitting() || this.resendCooldown() > 0 || this.isStubVerification()) return;
 
-    const targetEmail = this.pendingEmail().trim().toLowerCase() || this.email().trim().toLowerCase();
+    const targetEmail =
+      this.pendingEmail().trim().toLowerCase() || this.email().trim().toLowerCase();
     if (!targetEmail) {
       this.errorMessage.set('Не вказано email для повторної надсилки.');
       return;
@@ -210,7 +251,7 @@ export class AuthModalComponent implements OnDestroy {
           this.infoMessage.set('Новий код надіслано.');
           this.startResendCooldown(60);
         },
-        error: (err) => {
+        error: (err: { message?: string }) => {
           this.errorMessage.set(err?.message || 'Не вдалося надіслати код повторно.');
         },
       });

@@ -215,3 +215,18 @@
   gap: 0.6rem;
   margin-top: 0.25rem;
 }
+
+.create-post-modal .modal-title {
+  margin-bottom: 1.25rem;
+  padding-right: 2.5rem;
+}
+
+.modal-create-form {
+  margin-bottom: 0;
+}
+
+.create-post-error {
+  margin: 0;
+  font-size: 12px;
+  color: #fca5a5;
+}

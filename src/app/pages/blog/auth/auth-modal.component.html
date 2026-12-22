@@ -47,26 +47,40 @@
       }
 
       @if (mode === 'verify-email') {
-        <form class="auth-form" novalidate (ngSubmit)="verifyCode()">
-          <p class="auth-hint">
-            Код підтвердження надіслано на <strong>{{ pendingEmail() || email() }}</strong>.
-          </p>
+        <form
+          class="auth-form"
+          novalidate
+          (ngSubmit)="verifyCode(isStubVerification())">
+          @if (isStubVerification()) {
+            <div class="auth-stub-box" role="note">
+              <span class="auth-stub-badge">Demo / Domain pending</span>
+              <p class="auth-hint">
+                Акаунт <strong>{{ pendingEmail() || email() }}</strong> створено. Крок
+                OTP-верифікації підготовлено в архітектурі, але надсилання листів тимчасово
+                вимкнене, оскільки власний домен ще не підключено.
+              </p>
+            </div>
+          } @else {
+            <p class="auth-hint">
+              Код підтвердження надіслано на <strong>{{ pendingEmail() || email() }}</strong>.
+            </p>
 
-          <label class="auth-label">
-            Код з email
-            <input
-              type="text"
-              inputmode="numeric"
-              maxlength="6"
-              class="auth-input"
-              name="verificationCode"
-              autocomplete="one-time-code"
-              placeholder="000000"
-              [ngModel]="verificationCode()"
-              (ngModelChange)="verificationCode.set($event); clearMessages()"
-              [disabled]="isSubmitting()"
-              required />
-          </label>
+            <label class="auth-label">
+              Код з email
+              <input
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                class="auth-input"
+                name="verificationCode"
+                autocomplete="one-time-code"
+                placeholder="000000"
+                [ngModel]="verificationCode()"
+                (ngModelChange)="verificationCode.set($event); clearMessages()"
+                [disabled]="isSubmitting()"
+                required />
+            </label>
+          }
 
           @if (infoMessage()) {
             <p class="auth-info" role="status">{{ infoMessage() }}</p>
@@ -76,22 +90,34 @@
             <p class="auth-error" role="alert">{{ errorMessage() }}</p>
           }
 
-          <button type="submit" class="auth-submit" [disabled]="isSubmitting()">
-            {{ isSubmitting() ? 'Перевірка...' : 'Підтвердити email' }}
-          </button>
-
-          <div class="auth-secondary-actions">
+          @if (isStubVerification()) {
             <button
               type="button"
-              class="auth-link-btn"
-              [disabled]="isSubmitting() || resendCooldown() > 0"
-              (click)="resendCode()">
-              {{
-                resendCooldown() > 0
-                  ? 'Надіслати ще раз (' + resendCooldown() + 'с)'
-                  : 'Надіслати код ще раз'
-              }}
+              class="auth-submit"
+              [disabled]="isSubmitting()"
+              (click)="verifyCode(true)">
+              {{ isSubmitting() ? 'Перевірка...' : 'Продовжити в демо-режимі' }}
             </button>
+          } @else {
+            <button type="submit" class="auth-submit" [disabled]="isSubmitting()">
+              {{ isSubmitting() ? 'Перевірка...' : 'Підтвердити email' }}
+            </button>
+          }
+
+          <div class="auth-secondary-actions">
+            @if (!isStubVerification()) {
+              <button
+                type="button"
+                class="auth-link-btn"
+                [disabled]="isSubmitting() || resendCooldown() > 0"
+                (click)="resendCode()">
+                {{
+                  resendCooldown() > 0
+                    ? 'Надіслати ще раз (' + resendCooldown() + 'с)'
+                    : 'Надіслати код ще раз'
+                }}
+              </button>
+            }
             <button
               type="button"
               class="auth-link-btn"
@@ -225,4 +251,3 @@
     </div>
   </div>
 }
-```[cite: 16]
