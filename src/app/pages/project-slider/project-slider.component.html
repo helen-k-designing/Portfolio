@@ -1,0 +1,108 @@
+<section
+  class="gallery-container"
+  [attr.aria-labelledby]="'slider-title-' + project().id"
+  (mouseenter)="isHovered.set(true)"
+  (mouseleave)="isHovered.set(false)"
+  (focusin)="isHovered.set(true)"
+  (focusout)="onFocusOut($event)">
+  <h2 [id]="'slider-title-' + project().id" class="slider-title">
+    {{ project().title }}
+  </h2>
+
+  @if (currentSlide(); as slide) {
+    <div class="main-view-wrapper">
+      @if (slides().length > 1) {
+        <button
+          type="button"
+          class="nav-btn prev-btn"
+          aria-label="Попередній кадр"
+          (click)="prev()">
+          ❮
+        </button>
+      }
+
+      <div class="main-view">
+        <button
+          type="button"
+          class="expand-btn"
+          aria-label="Відкрити на весь екран"
+          title="На весь екран"
+          (click)="openFullscreen()">
+          ⛶
+        </button>
+
+        @switch (currentMediaType()) {
+          @case ('youtube') {
+            @if (safeYoutubeUrl(); as url) {
+              <iframe
+                class="main-youtube"
+                [src]="url"
+                [title]="slide.alt"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen>
+              </iframe>
+            }
+          }
+          @case ('video') {
+            <video
+              class="main-video"
+              [src]="slide.src"
+              [poster]="slide.poster || ''"
+              controls
+              playsinline
+              preload="metadata">
+            </video>
+          }
+          @default {
+            <img
+              class="main-photo main-photo--zoomable"
+              role="button"
+              tabindex="0"
+              [src]="slide.src"
+              [alt]="slide.alt"
+              [attr.aria-label]="'Відкрити фото на весь екран: ' + slide.alt"
+              [attr.loading]="isFirstProject() && activeIndex() === 0 ? 'eager' : 'lazy'"
+              decoding="async"
+              (click)="openFullscreen()"
+              (keydown.enter)="openFullscreen()"
+              (keydown.space)="$event.preventDefault(); openFullscreen()"
+            />
+          }
+        }
+      </div>
+
+      @if (slides().length > 1) {
+        <button
+          type="button"
+          class="nav-btn next-btn"
+          aria-label="Наступний кадр"
+          (click)="next()">
+          ❯
+        </button>
+      }
+    </div>
+
+    <div class="thumbnails-list" aria-label="Мініатюри проєкту {{ project().title }}">
+      @for (thumb of slides(); track thumb.src + '-' + (thumb.type ?? '') + '-' + $index; let i = $index) {
+        <button
+          type="button"
+          class="thumb-btn"
+          [class.active]="i === activeIndex()"
+          [attr.aria-label]="thumb.alt"
+          [attr.aria-pressed]="i === activeIndex()"
+          (click)="selectSlide(i)">
+          <img
+            class="thumb"
+            [src]="thumb.thumb"
+            [alt]="thumb.alt"
+            [attr.loading]="isFirstProject() && i < 4 ? 'eager' : 'lazy'"
+            decoding="async"
+          />
+          @if (isVideoSlide(thumb)) {
+            <span class="thumb-video-indicator" aria-hidden="true">▶</span>
+          }
+        </button>
+      }
+    </div>
+  }
+</section>

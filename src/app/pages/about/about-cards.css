@@ -1,0 +1,162 @@
+/* =====================================
+   VIOLET STUDIO — ABOUT CARDS & QUOTE
+===================================== */
+
+/* Скляна картка-цитата (внутрішній текст — ліворуч) */
+.about-quote-box {
+  margin: 0.35rem 0 1.15rem;
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 2.2vw, 1.6rem);
+  padding: clamp(1rem, 2vw, 1.35rem) clamp(1.15rem, 2.4vw, 1.75rem);
+  border-radius: 24px;
+  background: linear-gradient(
+    90deg,
+    rgba(182, 132, 224, 0.36) 0%,
+    rgba(138, 86, 182, 0.32) 48%,
+    rgba(92, 46, 132, 0.36) 100%
+  );
+  border: 1px solid rgba(232, 206, 252, 0.42);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 16px 36px rgba(16, 4, 28, 0.34);
+  text-align: left;
+}
+
+.quote-left {
+  flex: 0 1 42%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0.6rem;
+  text-align: left;
+}
+
+.quote-marks {
+  font-size: clamp(2.4rem, 4vw, 3.3rem);
+  line-height: 0.82;
+  font-weight: 700;
+  color: #e8cdfa;
+  flex-shrink: 0;
+}
+
+.quote-main {
+  margin: 0;
+  font-size: clamp(1.08rem, 1.85vw, 1.42rem);
+  line-height: 1.28;
+  font-style: italic;
+  font-weight: 600;
+  color: #ffffff;
+  text-align: left;
+}
+
+.quote-divider {
+  width: 1px;
+  align-self: stretch;
+  background: linear-gradient(
+    180deg,
+    rgba(232, 206, 252, 0.12),
+    rgba(232, 206, 252, 0.52),
+    rgba(232, 206, 252, 0.12)
+  );
+  flex-shrink: 0;
+}
+
+.quote-side {
+  flex: 1;
+  margin: 0;
+  font-size: clamp(12.8px, 1.05vw, 14.2px);
+  line-height: 1.55;
+  font-style: italic;
+  color: rgba(248, 242, 255, 0.94);
+  text-align: left;
+}
+
+/* Нижні широкі блоки-картки для двох секретів */
+.secrets-stack {
+  clear: both;
+  margin-top: clamp(1.5rem, 3vw, 2.25rem);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1.1rem, 2.2vw, 1.55rem);
+}
+
+.secret-banner {
+  display: flex;
+  align-items: center;
+  gap: clamp(1.1rem, 2.5vw, 1.85rem);
+  padding: clamp(1.2rem, 2.4vw, 1.8rem) clamp(1.2rem, 2.6vw, 2.15rem);
+  border-radius: 26px;
+  background: linear-gradient(
+    90deg,
+    rgba(176, 126, 218, 0.34) 0%,
+    rgba(126, 74, 170, 0.3) 50%,
+    rgba(84, 41, 122, 0.36) 100%
+  );
+  border: 1px solid rgba(232, 206, 252, 0.38);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 18px 40px rgba(16, 4, 28, 0.35);
+}
+
+.secret-icon-box {
+  flex-shrink: 0;
+  width: clamp(86px, 9.5vw, 108px);
+  height: clamp(86px, 9.5vw, 108px);
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(155deg, rgba(235, 210, 255, 0.24), rgba(92, 46, 132, 0.36));
+  border: 1px solid rgba(232, 206, 252, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.secret-divider {
+  width: 1px;
+  align-self: stretch;
+  background: linear-gradient(
+    180deg,
+    rgba(232, 206, 252, 0.12),
+    rgba(232, 206, 252, 0.52),
+    rgba(232, 206, 252, 0.12)
+  );
+  flex-shrink: 0;
+}
+
+/* Текст усередині карток — вирівнювання ліворуч */
+.secret-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  text-align: left;
+}
+
+.secret-content h3 {
+  margin: 0;
+  font-size: clamp(1.22rem, 2.15vw, 1.62rem);
+  line-height: 1.25;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.35px;
+  text-align: left;
+}
+
+.secret-content p {
+  margin: 0;
+  font-size: clamp(13.5px, 1.1vw, 15px);
+  line-height: 1.66;
+  color: rgba(255, 255, 255, 0.89);
+  text-align: left;
+}
+
+.secret-highlight {
+  padding-top: 0.7rem;
+  border-top: 1px solid rgba(232, 206, 252, 0.22);
+  color: #faf4ff;
+  text-align: left;
+}
+
+.secret-highlight strong {
+  color: #ffffff;
+  font-weight: 600;
+}

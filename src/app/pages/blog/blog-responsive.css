@@ -1,0 +1,200 @@
+/* =====================================
+   TABLET ADAPTIVE (577px - 992px)
+===================================== */
+@media (min-width: 577px) and (max-width: 992px) {
+  .blog-section {
+    padding: 2rem 1.2rem;
+  }
+
+  .posts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.1rem;
+  }
+
+  .post-card {
+    min-width: 0;
+  }
+
+  .card-body {
+    padding: 1.15rem;
+  }
+
+  .card-title {
+    font-size: 1.15rem;
+  }
+
+  .controls-bar {
+    gap: 0.75rem;
+  }
+
+  .pill-btn {
+    padding: 6px 14px;
+    font-size: 13px;
+  }
+
+  .search-wrapper {
+    flex: 1 1 200px;
+    min-width: 0;
+    max-width: 260px;
+  }
+
+  .search-input {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 14px;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* =====================================
+   MOBILE ADAPTIVE (<= 576px)
+===================================== */
+@media (max-width: 576px) {
+  .blog-section {
+    padding: 1.4rem 0.85rem;
+  }
+
+  .controls-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.7rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .category-pills {
+    gap: 0.4rem;
+  }
+
+  .pill-btn {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .controls-right {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+
+  .search-wrapper,
+  .search-input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .search-input {
+    padding: 8px 14px;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .auth-status-bar {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: space-between;
+  }
+
+  .posts-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.95rem;
+  }
+
+  .post-card {
+    min-width: 0;
+  }
+
+  .card-body {
+    padding: 1.1rem;
+  }
+
+  .card-title {
+    font-size: 1.15rem;
+  }
+
+  .modal-top-row {
+    padding-right: 0;
+  }
+
+  .modal-content {
+    padding: 1.35rem;
+    max-height: 90vh;
+  }
+
+  .modal-title {
+    font-size: 1.35rem;
+  }
+
+  .modal-image {
+    height: 190px;
+  }
+}
+
+/* =====================================
+   SMALLEST MOBILE ADAPTIVE (<= 400px, ~320px-330px)
+===================================== */
+@media (max-width: 400px) {
+  .blog-section {
+    padding: 1rem 0.6rem;
+  }
+
+  .controls-bar {
+    gap: 0.55rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .category-pills {
+    gap: 0.35rem;
+  }
+
+  .pill-btn {
+    padding: 5px 10px;
+    font-size: 11.5px;
+  }
+
+  .auth-status-bar .pill-btn {
+    flex: 1 1 auto;
+    text-align: center;
+    padding: 6px 10px;
+    font-size: 11.5px;
+  }
+
+  .search-input {
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+
+  .posts-grid {
+    gap: 0.8rem;
+  }
+
+  .card-body {
+    padding: 0.95rem;
+  }
+
+  .card-title {
+    font-size: 1.05rem;
+  }
+
+  .card-excerpt {
+    font-size: 0.875rem;
+  }
+
+  .modal-content {
+    padding: 1.1rem;
+  }
+
+  .close-btn {
+    top: 0.85rem;
+    right: 0.85rem;
+    width: 30px;
+    height: 30px;
+  }
+}

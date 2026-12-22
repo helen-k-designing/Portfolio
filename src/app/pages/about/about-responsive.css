@@ -1,0 +1,110 @@
+/* =====================================
+   ПЛАНШЕТИ ТА СЕРЕДНІ ЕКРАНИ (<= 980px)
+===================================== */
+@media (max-width: 980px) {
+  .about-quote-box {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: left;
+  }
+
+  .quote-left {
+    flex: none;
+    width: 100%;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .quote-main,
+  .quote-side {
+    text-align: left;
+  }
+
+  .quote-divider {
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      rgba(232, 206, 252, 0.12),
+      rgba(232, 206, 252, 0.52),
+      rgba(232, 206, 252, 0.12)
+    );
+  }
+}
+
+/* =====================================
+   СМАРТФОНИ (<= 640px)
+===================================== */
+@media (max-width: 640px) {
+  .about-page {
+    padding: 1.25rem 0.85rem 2.5rem;
+  }
+
+  .about-left-column {
+    float: none;
+    width: min(260px, 100%);
+    margin: 0 auto 1.25rem;
+  }
+
+  .about-right-content,
+  .about-subtitle,
+  .about-paragraph {
+    text-align: right;
+  }
+
+  .about-quote-box,
+  .quote-left,
+  .quote-main,
+  .quote-side,
+  .secret-content,
+  .secret-content h3,
+  .secret-content p,
+  .secret-highlight {
+    text-align: left;
+  }
+
+  .about-quote-box,
+  .secret-banner {
+    border-radius: 20px;
+    padding: 1rem;
+  }
+
+  .secret-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.9rem;
+  }
+
+  .secret-icon-box {
+    width: 74px;
+    height: 74px;
+    border-radius: 16px;
+  }
+
+  .secret-icon-box svg {
+    width: 58px;
+    height: 58px;
+  }
+
+  .secret-divider {
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      rgba(232, 206, 252, 0.12),
+      rgba(232, 206, 252, 0.52),
+      rgba(232, 206, 252, 0.12)
+    );
+  }
+}
+
+/* =====================================
+   ГОРИЗОНТАЛЬНА ОРІЄНТАЦІЯ НА НИЗЬКИХ ЕКРАНАХ
+===================================== */
+@media (max-height: 520px) and (orientation: landscape) {
+  .about-left-column {
+    float: left;
+    width: min(210px, 30vw);
+    margin: 0 1.25rem 0.85rem 0;
+  }
+}

@@ -1,0 +1,21 @@
+.hero-split { display: flex; align-items: flex-start; justify-content: space-between; gap: clamp(12px, 3vw, 30px); padding: 8px 0 15px; width: 100%; }
+.hero-left-column { display: flex; flex-direction: column; flex-shrink: 0; }
+.hero-logo-img-wrapper { max-width: clamp(130px, 15vw, 350px); }
+.hero-logo-img { width: 100%; height: auto; display: block; margin-top: 10px; }
+.hero-right-content { flex: 1; display: flex; flex-direction: column; align-items: flex-end; text-align: right; min-width: 0; }
+.hero-right-content h1 { margin: 12px 0 8px; font-size: clamp(20px, 4.2vw, 45px); line-height: 1.2; letter-spacing: 2.5px; font-weight: 600; color: #fff; text-align: right; }
+.hero-right-content h2 { color: #eadcf5; font-size: clamp(11px, 1.2vw, 30px); font-weight: 400; line-height: 1.7; letter-spacing: 1.5px; margin: 0; text-align: right; }
+
+.services { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 20px 0 25px; width: 100%; }
+.services > a, .home-card { display: block; height: 100%; min-width: 0; text-decoration: none; color: inherit; border-radius: 14px; text-align: left; }
+.services > a:focus, .services > a:focus-visible, .home-card:focus, .home-card:focus-visible { outline: none; }
+.services > a:focus-visible .service-card, .home-card:focus-visible .service-card { border-color: rgba(185, 139, 224, 0.9); box-shadow: 0 0 0 2px rgba(185, 139, 224, 0.35); }
+.services > a:hover .service-card, .home-card:hover .service-card { transform: translateY(-2px); background: rgba(255, 255, 255, 0.12); }
+
+.service-card { display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; height: 100%; gap: 10px; padding: 16px 20px; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 14px; background: rgba(255, 255, 255, 0.07); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); text-align: left; transition: transform 0.3s ease, background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease; }
+.service-card-left { display: flex; align-items: center; gap: 14px; min-width: 0; text-align: left; }
+.service-card h2 { margin: 0; font-size: 18px; font-weight: 500; letter-spacing: 1.5px; color: #fff; text-align: left; }
+.service-card p { display: block; margin-top: 4px; color: #eadcf5; font-size: 14px; font-weight: 400; letter-spacing: 1.1px; text-align: left; }
+.service-icon { flex-shrink: 0; font-size: 20px; color: #fff; }
+.service-arrow { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); font-size: 11px; color: #fff; flex-shrink: 0; }
+.featured { background: rgba(226, 197, 245, 0.22); border-color: rgba(226, 197, 245, 0.4); }

@@ -1,0 +1,177 @@
+/* =====================================
+   FOOTER COMPONENT STYLES
+===================================== */
+
+.site-footer {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  margin-top: 25px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(220, 183, 255, 0.2);
+  color: #ffffff;
+  font-size: clamp(11px, 1.2vw, 12px);
+  width: 100%;
+  letter-spacing: 0.8px;
+}
+
+.site-footer .logo {
+  font-size: clamp(14px, 1.8vw, 18px);
+  letter-spacing: 7px; /* Широкий логотип у футері */
+  justify-self: start;
+  color: #e4d5ee;
+  text-shadow: 0 2px 10px rgba(215, 170, 255, 0.4);
+  font-weight: 600;
+}
+
+.footer-nav {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  justify-self: center;
+}
+
+.footer-nav a {
+  color: #f6edfc;
+  font-size: clamp(8px, 1.4vw, 12px);
+  letter-spacing: 1.3px; /* Ширші пункти меню у футері */
+  transition: color 0.3s ease;
+  white-space: nowrap;
+  font-weight: 300;
+}
+
+.footer-nav a:hover {
+  color: #d8aaff;
+}
+
+.social-links {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: end;
+}
+
+.social-links a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #e5cef7;
+  transition: all 0.3s ease;
+}
+
+.social-links a:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  transform: translateY(-2px);
+}
+
+.social-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* =====================================
+   TABLET FOOTER (577px - 992px)
+===================================== */
+@media (min-width: 577px) and (max-width: 992px) {
+  .site-footer {
+    margin-top: 20px;
+    padding-top: 14px;
+    gap: 10px;
+  }
+
+  .site-footer .logo {
+    font-size: 13.5px;
+    letter-spacing: 4.5px;
+  }
+
+  .footer-nav {
+    gap: 12px;
+  }
+
+  .footer-nav a {
+    font-size: 10px;
+    letter-spacing: 0.9px;
+  }
+
+  .social-links {
+    gap: 7px;
+  }
+
+  .social-links a {
+    width: 26px;
+    height: 26px;
+  }
+
+  .social-icon {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+/* =====================================
+   MOBILE FOOTER (<= 576px)
+===================================== */
+@media (max-width: 576px) {
+  .site-footer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+    margin-top: 16px;
+    padding-top: 14px;
+  }
+
+  .site-footer .logo {
+    font-size: 15px;
+    letter-spacing: 6px;
+  }
+
+  .footer-nav {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px 16px; /* Повернуто ширші відступи */
+  }
+
+  .footer-nav a {
+    font-size: 10px; /* Ще трохи зменшено */
+    letter-spacing: 1.1px; /* Повернуто початковий трекінг */
+  }
+
+  .social-links {
+    justify-content: center;
+    margin-top: 2px;
+  }
+}
+
+/* =====================================
+   SMALLEST MOBILE FOOTER (<= 400px)
+===================================== */
+@media (max-width: 400px) {
+  .site-footer {
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 12px;
+  }
+
+  .site-footer .logo {
+    font-size: 12.5px;
+    letter-spacing: 5px;
+  }
+
+  .footer-nav {
+    gap: 10px 14px; /* Ширші відступи для маленьких екранів */
+  }
+
+  .footer-nav a {
+    font-size: 9.5px; /* Зменшено для компактності */
+    letter-spacing: 0.9px; /* Повернуто ширший трекінг */
+  }
+}

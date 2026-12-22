@@ -1,0 +1,190 @@
+<!-- HERO SECTION -->
+  <section class="hero-split" id="about">
+    <!-- Ліва колонка: тільки логотип -->
+    <div class="hero-left-column">
+      <div class="hero-logo-img-wrapper">
+        <img src="assets/images/logo.png" alt="Helen K Designing" class="hero-logo-img">
+      </div>
+    </div>
+
+    <!-- Права колонка: текст займає весь вільний простір -->
+    <div class="hero-right-content">
+      <h1>
+        Код, що<br />
+        втілює естетику.<br />
+      </h1>
+
+      <h2>
+        Колишня дизайнерка одягу, а тепер Frontend-розробниця.<br />
+        Поєдную візуальний смак, чистий
+        код та інтерактивні веб-інтерфейси.
+      </h2>
+    </div>
+  </section>
+
+  <!-- БЛОК КНОПОК: під всією героїчною секцією -->
+  <section>
+    <div class="hero-actions-bar">
+      <button type="button" class="btn btn-light" (click)="isChatOpen.set(true)">
+        Задати питання →
+      </button>
+    </div>
+  </section>
+
+  <!-- SERVICES SECTION -->
+  <section class="services" id="services">
+    @for (post of blogService.featuredPosts(); track post.id; let i = $index) {
+      <a [routerLink]="['/blog', post.id]" class="home-card">
+        <article class="service-card">
+          <div class="service-card-left">
+            <span class="service-icon">◎</span>
+            <div>
+              @switch (i) {
+                @case (0) {
+                  <h2>Дизайн</h2>
+                  <p>UI / UX & Design Увага до сіток, кольору та композиції...</p>
+                }
+                @case (1) {
+                  <h2>Frontend-розробка</h2>
+                  <p>Адаптивність, Angular, TypeScript, GitHub...</p>
+                }
+                @default {
+                  <h2>Архітектура коду</h2>
+                  <p>Чиста компонентна структура, типізація...</p>
+                }
+              }
+            </div>
+          </div>
+          <span class="service-arrow">→</span>
+        </article>
+      </a>
+    }
+  </section>
+
+  <!-- PROJECTS SECTION -->
+  <section class="projects" id="projects">
+    <div class="section-heading">
+      <div>
+        <div class="eyebrow"></div>
+        <h2>Останні роботи</h2>
+      </div>
+      <a routerLink="/gallery">Усі роботи →</a>
+    </div>
+
+    <div class="project-grid">
+      @for (project of recentProjects(); track project.id) {
+        <button
+          type="button"
+          class="project-card"
+          (click)="openProjectPreview(project)">
+          @if (getPreviewUrl(project); as previewUrl) {
+            <img
+              class="project-card-thumb"
+              [src]="previewUrl"
+              [alt]="getProjectLabel(project)"
+              loading="lazy"
+              decoding="async"
+            />
+          }
+          <span class="project-card-overlay" aria-hidden="true"></span>
+          <span class="project-card-content">
+            <span class="project-card-title">{{ getProjectLabel(project) }} →</span>
+          </span>
+        </button>
+      }
+    </div>
+  </section> 
+
+  <!-- МОДАЛЬНЕ ВІКНО ПЕРЕГЛЯДУ ПРОЄКТУ (ЯК У СЛАЙДЕРІ ГАЛЕРЕЇ) -->
+  @if (activeProject(); as proj) {
+    <div
+      class="preview-lightbox-backdrop"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="getProjectLabel(proj)"
+      (click)="closeProjectPreview()">
+      <button
+        type="button"
+        class="preview-lightbox-close"
+        aria-label="Закрити вікно перегляду"
+        (click)="$event.stopPropagation(); closeProjectPreview()">
+        ×
+      </button>
+
+      @if (activeSlides().length > 1) {
+        <button
+          type="button"
+          class="preview-lightbox-nav preview-lightbox-prev"
+          aria-label="Попередній кадр"
+          (click)="$event.stopPropagation(); prevSlide()">
+          ❮
+        </button>
+      }
+
+      <div class="preview-lightbox-stage" (click)="$event.stopPropagation()">
+        @if (currentModalSlide(); as slide) {
+          @switch (currentSlideMediaType()) {
+            @case ('youtube') {
+              @if (safeYoutubeUrl(); as ytUrl) {
+                <iframe
+                  class="preview-lightbox-youtube"
+                  [src]="ytUrl"
+                  [title]="slide.alt || slide.title || getProjectLabel(proj)"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowfullscreen>
+                </iframe>
+              }
+            }
+            @case ('video') {
+              <video
+                class="preview-lightbox-video"
+                [src]="slide.src"
+                [poster]="slide.poster || slide.thumb || ''"
+                controls
+                playsinline
+                preload="metadata">
+              </video>
+            }
+            @default {
+              <img
+                class="preview-lightbox-image"
+                [src]="slide.src || slide.thumb || getPreviewUrl(proj)"
+                [alt]="slide.alt || getProjectLabel(proj)"
+                decoding="async"
+              />
+            }
+          }
+        } @else if (getPreviewUrl(proj); as fallbackUrl) {
+          <img
+            class="preview-lightbox-image"
+            [src]="fallbackUrl"
+            [alt]="getProjectLabel(proj)"
+            decoding="async"
+          />
+        }
+
+        <div class="preview-lightbox-caption">
+          <span class="preview-lightbox-title">{{ getProjectLabel(proj) }}</span>
+          @if (activeSlides().length > 1) {
+            <span class="preview-lightbox-counter">
+              {{ activeSlideIndex() + 1 }} / {{ activeSlides().length }}
+            </span>
+          }
+        </div>
+      </div>
+
+      @if (activeSlides().length > 1) {
+        <button
+          type="button"
+          class="preview-lightbox-nav preview-lightbox-next"
+          aria-label="Наступний кадр"
+          (click)="$event.stopPropagation(); nextSlide()">
+          ❯
+        </button>
+      }
+    </div>
+  }
+
+  @if (isChatOpen()) {
+    <app-chat-modal (close)="isChatOpen.set(false)"></app-chat-modal>
+  }

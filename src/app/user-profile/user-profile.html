@@ -1,0 +1,207 @@
+@if (currentUser(); as user) {
+  <div class="profile-backdrop" (click)="close()">
+    <div
+      class="profile-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="profile-modal-title"
+      (click)="$event.stopPropagation()">
+      <button
+        type="button"
+        class="profile-close-btn"
+        aria-label="Закрити вікно профілю"
+        (click)="close()">
+        ✕
+      </button>
+
+      <div class="profile-header">
+        <div class="profile-header-top">
+          <div>
+            <span class="profile-badge">ПРОФІЛЬ КОРИСТУВАЧА</span>
+            <h2 id="profile-modal-title" class="profile-title">{{ user.name }}</h2>
+            <p class="profile-email">{{ user.email }}</p>
+          </div>
+
+          <span class="profile-role-pill">
+            Роль: <strong>{{ getRoleLabel(user.role) }}</strong>
+          </span>
+        </div>
+      </div>
+
+      <form class="profile-form" (ngSubmit)="onSubmit()">
+        <div class="profile-grid">
+          <label class="profile-field" for="profile-first-name">
+            <span>Ім’я</span>
+            <input
+              id="profile-first-name"
+              name="firstName"
+              type="text"
+              [ngModel]="firstName()"
+              (ngModelChange)="firstName.set($event)"
+              required />
+          </label>
+
+          <label class="profile-field" for="profile-last-name">
+            <span>Прізвище</span>
+            <input
+              id="profile-last-name"
+              name="lastName"
+              type="text"
+              [ngModel]="lastName()"
+              (ngModelChange)="lastName.set($event)" />
+          </label>
+        </div>
+
+        <div class="profile-field date-picker-container">
+          <span id="profile-birth-date-label">Дата народження</span>
+
+          <div class="date-trigger-row">
+            <button
+              id="profile-birth-date-trigger"
+              name="birthDateTrigger"
+              type="button"
+              class="date-trigger-btn"
+              [class.has-value]="!!birthDate()"
+              [attr.aria-expanded]="isCalendarOpen()"
+              [attr.aria-labelledby]="'profile-birth-date-label profile-birth-date-trigger'"
+              (click)="toggleCalendar()">
+              <span>{{ formattedBirthDate() }}</span>
+              <span class="date-trigger-actions">
+                <span class="date-icon">📅</span>
+              </span>
+            </button>
+
+            @if (birthDate()) {
+              <button
+                type="button"
+                class="date-clear-btn"
+                aria-label="Очистити дату"
+                title="Очистити дату"
+                (click)="clearBirthDate($event)">
+                ✕
+              </button>
+            }
+          </div>
+        </div>
+
+        <label class="profile-field" for="profile-bio">
+          <span>Про себе / нотатка</span>
+          <textarea
+            id="profile-bio"
+            name="bio"
+            rows="3"
+            placeholder="Наприклад: Frontend-розробниця та колишня дизайнерка одягу..."
+            [ngModel]="bio()"
+            (ngModelChange)="bio.set($event)"></textarea>
+        </label>
+
+        @if (errorMessage()) {
+          <p class="profile-error" role="alert">{{ errorMessage() }}</p>
+        }
+
+        @if (successMessage()) {
+          <p class="profile-success" role="status">{{ successMessage() }}</p>
+        }
+
+        <div class="profile-actions">
+          <button type="submit" class="profile-save-btn" [disabled]="isSaving()">
+            {{ isSaving() ? 'Збереження...' : 'Зберегти профіль' }}
+          </button>
+          <button
+            type="button"
+            class="profile-cancel-btn"
+            [disabled]="isSaving()"
+            (click)="close()">
+            Скасувати
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Спливаюче вікно календаря в стилі сайту -->
+  @if (isCalendarOpen()) {
+    <div class="calendar-popup-backdrop" (click)="toggleCalendar()">
+      <div
+        class="violet-calendar"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Вибір дати народження"
+        (click)="$event.stopPropagation()">
+        <div class="calendar-topbar">
+          <button
+            type="button"
+            class="calendar-nav-btn"
+            aria-label="Попередній місяць"
+            (click)="prevMonth()">
+            ‹
+          </button>
+
+          <div class="calendar-selectors">
+            <label class="sr-only" for="calendar-month-select">Місяць</label>
+            <select
+              id="calendar-month-select"
+              name="calendarMonth"
+              class="calendar-select"
+              [ngModel]="viewMonth()"
+              (ngModelChange)="onMonthChange($event)">
+              @for (m of months; track $index) {
+                <option [value]="$index">{{ m }}</option>
+              }
+            </select>
+
+            <label class="sr-only" for="calendar-year-select">Рік</label>
+            <select
+              id="calendar-year-select"
+              name="calendarYear"
+              class="calendar-select"
+              [ngModel]="viewYear()"
+              (ngModelChange)="onYearChange($event)">
+              @for (y of yearsList(); track y) {
+                <option [value]="y">{{ y }}</option>
+              }
+            </select>
+          </div>
+
+          <button
+            type="button"
+            class="calendar-nav-btn"
+            aria-label="Наступний місяць"
+            (click)="nextMonth()">
+            ›
+          </button>
+        </div>
+
+        <div class="calendar-weekdays">
+          @for (day of weekdays; track day) {
+            <span>{{ day }}</span>
+          }
+        </div>
+
+        <div class="calendar-days-grid">
+          @for (cell of calendarDays(); track cell.isoDate + '-' + cell.inCurrentMonth) {
+            <button
+              type="button"
+              class="calendar-day-btn"
+              [class.outside]="!cell.inCurrentMonth"
+              [class.selected]="cell.isSelected"
+              [class.today]="cell.isToday"
+              [disabled]="cell.isDisabled"
+              (click)="selectDate(cell)">
+              {{ cell.dayNumber }}
+            </button>
+          }
+        </div>
+
+        <div class="calendar-footer">
+          <button
+            type="button"
+            class="calendar-close-btn"
+            (click)="toggleCalendar()">
+            Закрити календар
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+}

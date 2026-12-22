@@ -1,0 +1,83 @@
+{
+  "users": [
+    {
+      "id": "u_user",
+      "name": "User Demo",
+      "firstName": "User",
+      "lastName": "Demo",
+      "email": "user@local.demo",
+      "password": "password123",
+      "role": "user",
+      "bio": "Звичайний користувач"
+    },
+    {
+      "id": "u_admin",
+      "name": "Admin Demo",
+      "firstName": "Admin",
+      "lastName": "Demo",
+      "email": "admin@local.demo",
+      "password": "password123",
+      "role": "admin",
+      "bio": "Модератор контенту"
+    },
+    {
+      "id": "u_dev",
+      "name": "Developer Demo",
+      "firstName": "Developer",
+      "lastName": "Demo",
+      "email": "dev@local.demo",
+      "password": "password123",
+      "role": "developer",
+      "bio": "Розробник"
+    },
+    {
+      "id": "u_1797631260408",
+      "name": "Helen Kravtsova",
+      "firstName": "Helen",
+      "lastName": "Kravtsova",
+      "email": "helen.k.designing@gmail.com",
+      "password": "09876",
+      "role": "developer",
+      "bio": ""
+    }
+  ],
+  "posts": [
+    {
+      "id": "post_1",
+      "title": "Перший пост з Express API",
+      "excerpt": "Перевірка проксі /api -> localhost:3000"
+    }
+  ],
+  "refreshTokens": [
+    {
+      "token": "f436f584096c7b3e631e410e057a037e5d26ae31538352c96bc65a84805f51f8",
+      "userId": "u_1797618462121",
+      "expiresAt": 1798223358483
+    },
+    {
+      "token": "4cb606130fd05bb863df5aab48e6f98f472578a2af8d13fffa3efb76ffbe0c2e",
+      "userId": "u_1797631260408",
+      "expiresAt": 1798237818408
+    },
+    {
+      "token": "4f8bf077648bc0718b2394d805c662a253f4f40719859bcc6179851fdbebd08d",
+      "userId": "u_1797626810527",
+      "expiresAt": 1798242743963
+    },
+    {
+      "token": "4f605698122d09580f8a379de339333f2597a872a7dbca11ef90cdd9ff9356bb",
+      "userId": "u_user",
+      "expiresAt": 1798243064289
+    }
+  ],
+  "emailVerifications": [
+    {
+      "email": "helen.kravtsova87@gmail.com",
+      "salt": "4bd516df9040c4b2ddfdd24daebebae7",
+      "codeHash": "b7e3af98a1c82e78a5655331e9b3dcb581f4c789f48f8cee3be8cc4461fecaad",
+      "expiresAt": 1797901416162,
+      "attempts": 0,
+      "resendAvailableAt": 1797900576162
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+.preview-lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: clamp(0.75rem, 3vw, 1.5rem);
+  background: rgba(18, 5, 29, 0.9);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.preview-lightbox-stage {
+  position: relative;
+  width: min(1000px, 100%);
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.preview-lightbox-image,
+.preview-lightbox-video,
+.preview-lightbox-youtube {
+  max-width: 100%;
+  max-height: 76dvh;
+  border-radius: 14px;
+  display: block;
+  margin: 0 auto;
+  background: #1b0929;
+}
+
+.preview-lightbox-image {
+  object-fit: contain;
+}
+
+.preview-lightbox-youtube {
+  width: min(960px, 100%);
+  aspect-ratio: 16 / 9;
+}
+
+.preview-lightbox-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.7rem;
+  padding: 0 0.25rem;
+  text-align: left;
+}
+
+.preview-lightbox-title {
+  font-size: clamp(0.95rem, 1.8vw, 1.15rem);
+  color: #f6effc;
+  text-align: left;
+}
+
+.preview-lightbox-counter {
+  font-size: 0.85rem;
+  color: #eadcf5;
+  flex-shrink: 0;
+}
+
+.preview-lightbox-close {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  left: auto;
+  z-index: 10001;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  border: 1px solid rgba(185, 139, 224, 0.4);
+  background: rgba(70, 32, 100, 0.85);
+  color: #f6effc;
+  font-size: 1.25rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.preview-lightbox-nav {
+  position: relative;
+  z-index: 10001;
+  flex-shrink: 0;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  border: 1px solid rgba(185, 139, 224, 0.4);
+  background: rgba(70, 32, 100, 0.8);
+  color: #f6effc;
+  font-size: 1rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}

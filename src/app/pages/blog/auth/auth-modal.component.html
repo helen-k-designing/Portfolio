@@ -1,0 +1,228 @@
+@if (authModalMode(); as mode) {
+  <div class="auth-backdrop" (click)="closeModal()">
+    <div
+      class="auth-card"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="
+        mode === 'login'
+          ? 'Вхід'
+          : mode === 'register'
+            ? 'Реєстрація'
+            : 'Підтвердження email'
+      "
+      (click)="$event.stopPropagation()">
+      <button
+        type="button"
+        class="auth-close"
+        aria-label="Закрити вікно"
+        [disabled]="isSubmitting()"
+        (click)="closeModal()">
+        ✕
+      </button>
+
+      @if (mode !== 'verify-email') {
+        <div class="auth-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            class="auth-tab"
+            [attr.aria-selected]="mode === 'login'"
+            [class.active]="mode === 'login'"
+            [disabled]="isSubmitting()"
+            (click)="switchMode('login')">
+            Вхід
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="auth-tab"
+            [attr.aria-selected]="mode === 'register'"
+            [class.active]="mode === 'register'"
+            [disabled]="isSubmitting()"
+            (click)="switchMode('register')">
+            Реєстрація
+          </button>
+        </div>
+      }
+
+      @if (mode === 'verify-email') {
+        <form class="auth-form" novalidate (ngSubmit)="verifyCode()">
+          <p class="auth-hint">
+            Код підтвердження надіслано на <strong>{{ pendingEmail() || email() }}</strong>.
+          </p>
+
+          <label class="auth-label">
+            Код з email
+            <input
+              type="text"
+              inputmode="numeric"
+              maxlength="6"
+              class="auth-input"
+              name="verificationCode"
+              autocomplete="one-time-code"
+              placeholder="000000"
+              [ngModel]="verificationCode()"
+              (ngModelChange)="verificationCode.set($event); clearMessages()"
+              [disabled]="isSubmitting()"
+              required />
+          </label>
+
+          @if (infoMessage()) {
+            <p class="auth-info" role="status">{{ infoMessage() }}</p>
+          }
+
+          @if (errorMessage()) {
+            <p class="auth-error" role="alert">{{ errorMessage() }}</p>
+          }
+
+          <button type="submit" class="auth-submit" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Перевірка...' : 'Підтвердити email' }}
+          </button>
+
+          <div class="auth-secondary-actions">
+            <button
+              type="button"
+              class="auth-link-btn"
+              [disabled]="isSubmitting() || resendCooldown() > 0"
+              (click)="resendCode()">
+              {{
+                resendCooldown() > 0
+                  ? 'Надіслати ще раз (' + resendCooldown() + 'с)'
+                  : 'Надіслати код ще раз'
+              }}
+            </button>
+            <button
+              type="button"
+              class="auth-link-btn"
+              [disabled]="isSubmitting()"
+              (click)="switchMode('register')">
+              Змінити дані
+            </button>
+          </div>
+        </form>
+      } @else {
+        <form class="auth-form" novalidate (ngSubmit)="submit(mode)">
+          @if (mode === 'register') {
+            <label class="auth-label">
+              Ім’я
+              <input
+                type="text"
+                class="auth-input"
+                name="name"
+                autocomplete="name"
+                placeholder="Як до вас звертатися?"
+                [ngModel]="name()"
+                (ngModelChange)="name.set($event); clearError()"
+                [disabled]="isSubmitting()"
+                required />
+            </label>
+          }
+
+          <label class="auth-label">
+            Email
+            <input
+              type="email"
+              class="auth-input"
+              name="email"
+              autocomplete="email"
+              placeholder="name@example.com"
+              [ngModel]="email()"
+              (ngModelChange)="email.set($event); clearError()"
+              [disabled]="isSubmitting()"
+              required />
+          </label>
+
+          <label class="auth-label">
+            Пароль
+            <div class="auth-password-wrap">
+              <input
+                [type]="showPassword() ? 'text' : 'password'"
+                class="auth-input auth-input--password"
+                name="password"
+                [attr.autocomplete]="mode === 'login' ? 'current-password' : 'new-password'"
+                [placeholder]="mode === 'login' ? 'Введіть пароль' : 'Щонайменше 6 символів'"
+                [ngModel]="password()"
+                (ngModelChange)="password.set($event); clearError()"
+                [disabled]="isSubmitting()"
+                required />
+              <button
+                type="button"
+                class="auth-eye-btn"
+                [attr.aria-label]="showPassword() ? 'Сховати пароль' : 'Показати пароль'"
+                [attr.aria-pressed]="showPassword()"
+                (click)="showPassword.set(!showPassword())">
+                @if (showPassword()) {
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                    <line x1="1" y1="1" x2="23" y2="23" />
+                  </svg>
+                } @else {
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                }
+              </button>
+            </div>
+          </label>
+
+          @if (mode === 'register') {
+            <label class="auth-label">
+              Повторіть пароль
+              <div class="auth-password-wrap">
+                <input
+                  [type]="showConfirmPassword() ? 'text' : 'password'"
+                  class="auth-input auth-input--password"
+                  name="confirmPassword"
+                  autocomplete="new-password"
+                  placeholder="Введіть пароль ще раз"
+                  [ngModel]="confirmPassword()"
+                  (ngModelChange)="confirmPassword.set($event); clearError()"
+                  [disabled]="isSubmitting()"
+                  required />
+                <button
+                  type="button"
+                  class="auth-eye-btn"
+                  [attr.aria-label]="showConfirmPassword() ? 'Сховати повторений пароль' : 'Показати повторений пароль'"
+                  [attr.aria-pressed]="showConfirmPassword()"
+                  (click)="showConfirmPassword.set(!showConfirmPassword())">
+                  @if (showConfirmPassword()) {
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                      <line x1="1" y1="1" x2="23" y2="23" />
+                    </svg>
+                  } @else {
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  }
+                </button>
+              </div>
+            </label>
+          }
+
+          @if (infoMessage()) {
+            <p class="auth-info" role="status">{{ infoMessage() }}</p>
+          }
+
+          @if (errorMessage()) {
+            <p class="auth-error" role="alert">{{ errorMessage() }}</p>
+          }
+
+          <button type="submit" class="auth-submit" [disabled]="isSubmitting()">
+            @if (isSubmitting()) {
+              {{ mode === 'login' ? 'Вхід...' : 'Створення...' }}
+            } @else {
+              {{ mode === 'login' ? 'Увійти' : 'Створити акаунт' }}
+            }
+          </button>
+        </form>
+      }
+    </div>
+  </div>
+}
+```[cite: 16]

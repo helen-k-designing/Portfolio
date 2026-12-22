@@ -1,0 +1,208 @@
+.contacts-page,
+.contacts-page * {
+  box-sizing: border-box;
+}
+
+.contacts-page {
+  width: 100%;
+  max-width: 1120px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 16px 16px 40px;
+  color: #ffffff;
+  overflow-x: clip;
+}
+
+/* Доповнення до спільного .page-header на сторінці контактів */
+.contacts-page .page-header {
+  margin-bottom: 20px;
+}
+
+.contacts-page .page-subtitle {
+  max-width: 680px;
+  color: #eadcf5;
+  font-size: clamp(13px, 1.35vw, 17px);
+  letter-spacing: 0.9px;
+}
+
+/* Сітка за логікою .services (Desktop >= 993px) */
+.contacts-services {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0 25px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Картка за логікою .service-card */
+.contact-service-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  height: 100%;
+  min-width: 0;
+  padding: 16px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  text-align: left;
+  transition: transform 0.3s ease, background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.contact-service-card:hover {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.contact-service-card--featured {
+  background: rgba(226, 197, 245, 0.22);
+  border-color: rgba(226, 197, 245, 0.4);
+}
+
+.contact-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 10px;
+  min-width: 0;
+}
+
+.contact-card-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.contact-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  font-size: 20px;
+  line-height: 1;
+  color: #ffffff;
+}
+
+.contact-icon svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.contact-service-card h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 1.5px;
+  color: #ffffff;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.contact-value {
+  margin: 4px 0 0;
+  color: #eadcf5;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 1.1px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.contact-note {
+  margin: 0;
+  color: #eadcf5;
+  font-size: 13.5px;
+  line-height: 1.55;
+  letter-spacing: 0.6px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.contact-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 11px;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+/* Три однакові відступи: зліва, між кнопками та справа */
+.contact-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  margin-top: 2px;
+}
+
+/* Овальні кнопки у стилі .btn + .btn-light */
+.contact-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  gap: 7px;
+  margin-top: 2px;
+  padding: 9.5px 18px;
+  border: none;
+  border-radius: 50px;
+  background: linear-gradient(100deg, #ffffff 0%, #d7aaff 100%);
+  color: #28123e;
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.contact-actions .contact-link {
+  align-self: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-top: 0;
+  padding: 9.5px 15px;
+  font-size: 13px;
+  letter-spacing: 0.85px;
+}
+
+.contact-link:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+.contact-link:active {
+  transform: translateY(0);
+}
+
+.contact-link:focus,
+.contact-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #321348, 0 0 0 4px #d7aaff;
+}
+
+.btn-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: block;
+}

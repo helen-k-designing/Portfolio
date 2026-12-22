@@ -1,0 +1,22 @@
+@media (max-width: 480px) {
+  .chat-input,
+  .chat-textarea {
+    font-size: 13px;
+    touch-action: manipulation;
+  }
+
+  .chat-backdrop {
+    position: fixed;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+
+  .chat-window {
+    width: 100%;
+    max-width: 360px;
+    max-height: 80vh;
+    border-radius: 20px;
+  }
+}

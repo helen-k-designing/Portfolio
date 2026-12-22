@@ -1,0 +1,14 @@
+<header class="header">
+  <a routerLink="/" class="logo">PORTFOLIO</a>
+
+  <nav class="header-nav-row" aria-label="Основна навігація">
+    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Головна</a>
+    <a routerLink="/about" routerLinkActive="active">Про мене</a>
+    <a routerLink="/gallery" routerLinkActive="active">Галерея</a>
+    <a routerLink="/contact" routerLinkActive="active">Контакти</a>
+  </nav>
+
+  <button type="button" class="btn btn-light header-blog-btn" routerLink="/blog">
+    Блог →
+  </button>
+</header>

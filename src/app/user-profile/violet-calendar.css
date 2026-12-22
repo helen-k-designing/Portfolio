@@ -1,0 +1,167 @@
+.calendar-popup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(12, 4, 22, 0.52);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: calendarFadeIn 0.16s ease-out;
+}
+
+.violet-calendar {
+  width: 100%;
+  max-width: 336px;
+  padding: 1rem;
+  border-radius: 20px;
+  background: linear-gradient(165deg, #2b1448 0%, #19092e 100%);
+  border: 1px solid rgba(185, 139, 224, 0.48);
+  box-shadow:
+    0 20px 44px rgba(8, 2, 16, 0.78),
+    0 0 0 1px rgba(215, 170, 255, 0.14);
+  color: #ffffff;
+  box-sizing: border-box;
+  animation: calendarPopIn 0.18s ease-out;
+}
+
+.calendar-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-bottom: 0.7rem;
+}
+
+.calendar-nav-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid rgba(185, 139, 224, 0.32);
+  background: rgba(185, 139, 224, 0.14);
+  color: #f3e8ff;
+  font-size: 1.1rem;
+  cursor: pointer;
+  outline: none !important;
+}
+
+.calendar-nav-btn:hover {
+  background: rgba(185, 139, 224, 0.3);
+}
+
+.calendar-selectors {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 1;
+  justify-content: center;
+}
+
+.calendar-select {
+  padding: 0.36rem 0.5rem;
+  border-radius: 10px;
+  border: 1px solid rgba(185, 139, 224, 0.35);
+  background: #321348;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+  outline: none !important;
+}
+
+.calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: #d7aaff;
+  margin-bottom: 0.4rem;
+}
+
+.calendar-days-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.calendar-day-btn {
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.83rem;
+  cursor: pointer;
+  outline: none !important;
+}
+
+.calendar-day-btn:hover:not(:disabled) {
+  background: rgba(185, 139, 224, 0.25);
+}
+
+.calendar-day-btn.outside {
+  color: rgba(255, 255, 255, 0.28);
+}
+
+.calendar-day-btn.today:not(.selected) {
+  border-color: rgba(185, 139, 224, 0.65);
+}
+
+.calendar-day-btn.selected {
+  background: linear-gradient(100deg, #ffffff 0%, #b98be0 100%);
+  color: #24123d;
+  font-weight: 700;
+}
+
+.calendar-day-btn:disabled {
+  opacity: 0.22;
+  cursor: not-allowed;
+}
+
+.calendar-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid rgba(185, 139, 224, 0.2);
+}
+
+.calendar-close-btn {
+  padding: 0.38rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(185, 139, 224, 0.35);
+  background: rgba(185, 139, 224, 0.16);
+  color: #f3e8ff;
+  font-family: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  outline: none !important;
+}
+
+.calendar-close-btn:hover {
+  background: rgba(185, 139, 224, 0.28);
+}
+
+@keyframes calendarFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes calendarPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

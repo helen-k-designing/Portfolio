@@ -1,0 +1,170 @@
+<section
+  class="gallery-container"
+  [attr.aria-labelledby]="'slider-title-' + project().id"
+  (mouseenter)="isHovered.set(true)"
+  (mouseleave)="isHovered.set(false)"
+  (focusin)="isHovered.set(true)"
+  (focusout)="isHovered.set(false)">
+  <h2 [id]="'slider-title-' + project().id" class="slider-title">
+    {{ project().title }}
+  </h2>
+
+  @if (currentSlide(); as slide) {
+    <div class="main-view-wrapper">
+      <button
+        type="button"
+        class="nav-btn prev-btn"
+        aria-label="Попередній кадр"
+        (click)="prev()">
+        ❮
+      </button>
+
+      <div class="main-view">
+        <button
+          type="button"
+          class="expand-btn"
+          aria-label="Відкрити на весь екран"
+          title="На весь екран"
+          (click)="openFullscreen()">
+          ⛶
+        </button>
+
+        @switch (currentMediaType()) {
+          @case ('youtube') {
+            @if (safeYoutubeUrl(); as url) {
+              <iframe
+                class="main-youtube"
+                [src]="url"
+                [title]="slide.alt"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen>
+              </iframe>
+            }
+          }
+          @case ('video') {
+            <video
+              class="main-video"
+              [src]="slide.src"
+              [poster]="slide.poster || ''"
+              controls
+              playsinline
+              preload="metadata">
+            </video>
+          }
+          @default {
+            <img
+              class="main-photo main-photo--zoomable"
+              [src]="slide.src"
+              [alt]="slide.alt"
+              [attr.loading]="isFirstProject() && activeIndex() === 0 ? 'eager' : 'lazy'"
+              decoding="async"
+              (click)="openFullscreen()"
+            />
+          }
+        }
+      </div>
+
+      <button
+        type="button"
+        class="nav-btn next-btn"
+        aria-label="Наступний кадр"
+        (click)="next()">
+        ❯
+      </button>
+    </div>
+
+    <div class="thumbnails-list" role="list" aria-label="Мініатюри проєкту {{ project().title }}">
+      @for (thumb of slides(); track thumb.src + '-' + $index; let i = $index) {
+        <button
+          type="button"
+          class="thumb-btn"
+          [class.active]="i === activeIndex()"
+          [attr.aria-label]="thumb.alt"
+          [attr.aria-pressed]="i === activeIndex()"
+          (click)="selectSlide(i)">
+          <img
+            class="thumb"
+            [src]="thumb.thumb"
+            [alt]="thumb.alt"
+            [attr.loading]="isFirstProject() && i < 4 ? 'eager' : 'lazy'"
+            decoding="async"
+          />
+          @if (thumb.type === 'youtube' || thumb.type === 'video' || thumb.src.includes('youtu')) {
+            <span class="thumb-video-indicator" aria-hidden="true">▶</span>
+          }
+        </button>
+      }
+    </div>
+
+    @if (isFullscreenOpen()) {
+      <div
+        class="lightbox-backdrop"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-label]="slide.alt || 'Перегляд на весь екран'"
+        (click)="closeFullscreen()">
+        <button
+          type="button"
+          class="lightbox-close-btn"
+          aria-label="Закрити повноекранний перегляд"
+          (click)="$event.stopPropagation(); closeFullscreen()">
+          ×
+        </button>
+
+        <button
+          type="button"
+          class="lightbox-nav-btn lightbox-prev-btn"
+          aria-label="Попередній кадр"
+          (click)="$event.stopPropagation(); prev()">
+          ❮
+        </button>
+
+        <div class="lightbox-stage" (click)="$event.stopPropagation()">
+          @switch (currentMediaType()) {
+            @case ('youtube') {
+              @if (safeYoutubeUrl(); as url) {
+                <iframe
+                  class="lightbox-youtube"
+                  [src]="url"
+                  [title]="slide.alt"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowfullscreen>
+                </iframe>
+              }
+            }
+            @case ('video') {
+              <video
+                class="lightbox-video"
+                [src]="slide.src"
+                [poster]="slide.poster || ''"
+                controls
+                playsinline
+                preload="metadata">
+              </video>
+            }
+            @default {
+              <img
+                class="lightbox-image"
+                [src]="slide.src"
+                [alt]="slide.alt"
+                decoding="async"
+              />
+            }
+          }
+
+          <div class="lightbox-counter">
+            {{ activeIndex() + 1 }} / {{ slides().length }}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="lightbox-nav-btn lightbox-next-btn"
+          aria-label="Наступний кадр"
+          (click)="$event.stopPropagation(); next()">
+          ❯
+        </button>
+      </div>
+    }
+  }
+</section>
