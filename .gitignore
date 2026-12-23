@@ -25,8 +25,10 @@ src/server/.env
 src/server/.env.*
 !src/server/.env.example
 
-# Local backend runtime data
+# Local backend runtime data & backups
 db.json
+*.backup.json
+*.tmp
 session.json
 sessions.json
 server/db.json

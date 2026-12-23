@@ -28,4 +28,18 @@ export interface BlogPost {
   imageUrl?: string;
   tags: string[];
   likes: number;
+  authorId?: string;
+  author?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface BlogPostApiResponse {
+  post: BlogPost;
+}
+
+export interface BlogCoverUploadResponse {
+  imageUrl: string;
+  mimeType: string;
+  size: number;
 }

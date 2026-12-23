@@ -1,8 +1,11 @@
+import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule, ViewportScroller } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { BlogService } from './blog.service';
-import { BlogPost } from './blog.model';
+import { BlogCoverUploadResponse, BlogPost } from './blog.model';
 import { UserProfile } from '../../user-profile/user-profile';
 import { PostCommentsComponent } from './auth/comments/post-comments/post-comments';
 import { HttpAuthService } from '../../core/auth/http-auth.service';
@@ -30,18 +33,24 @@ import { DeveloperPanelComponent } from './auth/developer-panel.component';
   ],
 })
 export class BlogComponent implements OnInit {
+  private readonly http = inject(HttpClient);
   private readonly viewportScroller = inject(ViewportScroller);
   private readonly destroyRef = inject(DestroyRef);
   readonly blogService = inject(BlogService);
   readonly httpAuth = inject(HttpAuthService);
 
   readonly canManagePosts = computed(() => this.httpAuth.canManagePosts());
+  readonly isSaving = signal(false);
+  readonly isUploadingCover = signal(false);
+  readonly actionError = signal<string | null>(null);
 
   readonly editTitle = signal('');
   readonly editExcerpt = signal('');
   readonly editCategory = signal<string>('frontend');
   readonly editContent = signal('');
   readonly editCodeSnippet = signal('');
+  readonly editImageUrl = signal('');
+  readonly editTags = signal('');
 
   readonly createTitle = signal('');
   readonly createCategory = signal<string>('frontend');
@@ -107,8 +116,63 @@ export class BlogComponent implements OnInit {
     this.blogService.closeCreateModal();
   }
 
-  submitCreatePost(): void {
+  async onCoverFileSelected(event: Event, target: 'create' | 'edit'): Promise<void> {
     if (!this.canManagePosts()) {
+      return;
+    }
+
+    const input = event.target as HTMLInputElement | null;
+    const file = input?.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    if (environment.useMockBackend) {
+      this.createError.set('Завантаження файлів доступне лише з підключеним API.');
+      return;
+    }
+
+    this.isUploadingCover.set(true);
+    this.createError.set(null);
+    this.actionError.set(null);
+
+    try {
+      const formData = new FormData();
+      formData.append('cover', file);
+
+      const apiBaseUrl = environment.apiBaseUrl.replace(/\/+$/, '');
+      const res = await firstValueFrom(
+        this.http.post<BlogCoverUploadResponse>(
+          `${apiBaseUrl}/posts/upload-cover`,
+          formData,
+          { withCredentials: true }
+        )
+      );
+
+      if (target === 'create') {
+        this.createImageUrl.set(res.imageUrl);
+      } else {
+        this.editImageUrl.set(res.imageUrl);
+      }
+    } catch (err: unknown) {
+      const message =
+        (err as { error?: { message?: string } })?.error?.message ||
+        'Не вдалося завантажити обкладинку.';
+      if (target === 'create') {
+        this.createError.set(message);
+      } else {
+        this.actionError.set(message);
+      }
+    } finally {
+      this.isUploadingCover.set(false);
+      if (input) {
+        input.value = '';
+      }
+    }
+  }
+
+  async submitCreatePost(): Promise<void> {
+    if (!this.canManagePosts() || this.isSaving()) {
       return;
     }
 
@@ -122,48 +186,93 @@ export class BlogComponent implements OnInit {
     }
 
     this.createError.set(null);
-    const created = this.blogService.createPost({
-      title,
-      category: this.createCategory(),
-      excerpt,
-      contentText,
-      codeSnippet: this.createCodeSnippet(),
-      imageUrl: this.createImageUrl(),
-      tagsText: this.createTags(),
-    });
+    this.isSaving.set(true);
 
-    this.blogService.openPost(created);
+    try {
+      const created = await this.blogService.createPost({
+        title,
+        category: this.createCategory(),
+        excerpt,
+        contentText,
+        codeSnippet: this.createCodeSnippet(),
+        imageUrl: this.createImageUrl(),
+        tagsText: this.createTags(),
+      });
+
+      this.blogService.openPost(created);
+    } catch (err: unknown) {
+      const message =
+        (err as { error?: { message?: string } })?.error?.message ||
+        this.blogService.errorMessage() ||
+        'Не вдалося створити статтю.';
+      this.createError.set(message);
+    } finally {
+      this.isSaving.set(false);
+    }
   }
 
   beginEdit(post: BlogPost): void {
     if (!this.canManagePosts()) {
       return;
     }
+    this.actionError.set(null);
     this.editTitle.set(post.title);
     this.editExcerpt.set(post.excerpt);
     this.editCategory.set(post.category);
     this.editContent.set(post.content.join('\n\n'));
     this.editCodeSnippet.set(post.codeSnippet ?? '');
+    this.editImageUrl.set(post.imageUrl ?? '');
+    this.editTags.set(post.tags.join(', '));
     this.blogService.startEditPost(post.id);
   }
 
-  saveEdit(postId: number | string): void {
-    if (!this.canManagePosts()) {
+  async saveEdit(postId: number | string): Promise<void> {
+    if (!this.canManagePosts() || this.isSaving()) {
       return;
     }
-    this.blogService.updatePost(postId, {
-      title: this.editTitle(),
-      excerpt: this.editExcerpt(),
-      category: this.editCategory(),
-      contentText: this.editContent(),
-      codeSnippet: this.editCodeSnippet(),
-    });
+
+    this.actionError.set(null);
+    this.isSaving.set(true);
+
+    try {
+      await this.blogService.updatePost(postId, {
+        title: this.editTitle(),
+        excerpt: this.editExcerpt(),
+        category: this.editCategory(),
+        contentText: this.editContent(),
+        codeSnippet: this.editCodeSnippet(),
+        imageUrl: this.editImageUrl(),
+        tagsText: this.editTags(),
+      });
+    } catch (err: unknown) {
+      const message =
+        (err as { error?: { message?: string } })?.error?.message ||
+        this.blogService.errorMessage() ||
+        'Не вдалося оновити статтю.';
+      this.actionError.set(message);
+    } finally {
+      this.isSaving.set(false);
+    }
   }
 
-  removePost(postId: number | string): void {
-    if (!this.canManagePosts()) {
+  async removePost(postId: number | string): Promise<void> {
+    if (!this.canManagePosts() || this.isSaving()) {
       return;
     }
-    this.blogService.deletePost(postId);
+
+    this.actionError.set(null);
+    this.isSaving.set(true);
+
+    try {
+      await this.blogService.deletePost(postId);
+    } catch (err: unknown) {
+      const message =
+        (err as { error?: { message?: string } })?.error?.message ||
+        this.blogService.errorMessage() ||
+        'Не вдалося видалити статтю.';
+      this.actionError.set(message);
+    } finally {
+      this.isSaving.set(false);
+    }
   }
 }

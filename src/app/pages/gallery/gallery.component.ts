@@ -6,6 +6,7 @@ import {
   SliderLightboxRequest,
 } from '../project-slider/project-slider.component';
 import { toSafeYoutubeEmbedUrl } from '../../shared/youtube.util';
+import { ModalScrollService } from '../../core/ui/modal-scroll.service';
 
 @Component({
   selector: 'app-gallery',
@@ -125,12 +126,12 @@ import { toSafeYoutubeEmbedUrl } from '../../shared/youtube.util';
 export class GalleryComponent {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly modalScroll = inject(ModalScrollService);
 
   readonly sliders = signal<ProjectSliderItem[]>(PROJECT_SLIDERS);
   readonly lightboxProject = signal<ProjectSliderItem | null>(null);
   readonly lightboxIndex = signal<number>(0);
 
-  private previousBodyOverflow: string | null = null;
   private isBodyScrollLocked = false;
 
   constructor() {
@@ -210,20 +211,14 @@ export class GalleryComponent {
   }
 
   private lockBodyScroll(): void {
-    if (typeof document === 'undefined' || this.isBodyScrollLocked) {
-      return;
-    }
-    this.previousBodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    if (this.isBodyScrollLocked) return;
+    this.modalScroll.lock();
     this.isBodyScrollLocked = true;
   }
 
   private unlockBodyScroll(): void {
-    if (typeof document === 'undefined' || !this.isBodyScrollLocked) {
-      return;
-    }
-    document.body.style.overflow = this.previousBodyOverflow ?? '';
-    this.previousBodyOverflow = null;
+    if (!this.isBodyScrollLocked) return;
+    this.modalScroll.unlock();
     this.isBodyScrollLocked = false;
   }
 }

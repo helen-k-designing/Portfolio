@@ -2,6 +2,13 @@
    VIOLET STUDIO — GLOBAL STYLES
 ===================================== */
 
+:root {
+  --z-modal-backdrop: 1300;
+  --z-modal-controls: 1310;
+  --z-modal-auth: 2500;
+  --z-toast: 9999;
+}
+
 *,
 *::before,
 *::after {
@@ -28,7 +35,7 @@ body {
   overflow-x: hidden;
   padding: clamp(10px, 2.5vw, 26px);
   -webkit-font-smoothing: antialiased;
-  letter-spacing: 0.6px; /* Розширений базовий трекінг */
+  letter-spacing: 0.6px;
 }
 
 input,
@@ -64,30 +71,22 @@ a {
   letter-spacing: inherit;
 }
 
-/* ПОВНЕ СКАСУВАННЯ СТАНДАРТНИХ РАМОК, СИНІХ ОБВОДІВ ТА ФОКУСІВ */
-a:focus,
-button:focus,
-input:focus,
-select:focus,
-textarea:focus,
-a:active,
-button:active,
-input:active,
-select:active,
-textarea:active {
-  outline: none !important;
-  -webkit-tap-highlight-color: transparent;
+/* Акуратний фокус для клавіатури */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid rgba(217, 177, 255, 0.85);
+  outline-offset: 2px;
 }
 
-a:focus,
-input:focus,
-select:focus,
-textarea:focus,
-a:active,
-input:active,
-select:active,
-textarea:active {
-  box-shadow: none !important;
+a,
+button,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* ГЛОБАЛЬНЕ СКАСУВАННЯ БІЛОГО ФОНУ АВТОЗАПОВНЕННЯ БРАУЗЕРА (AUTOFILL) */
@@ -114,7 +113,6 @@ select:-webkit-autofill:active {
    КАСТОМНИЙ СКРОЛБАР У СТИЛІ VIOLET STUDIO
 ===================================== */
 
-/* Для Chrome, Edge, Safari (WebKit) */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

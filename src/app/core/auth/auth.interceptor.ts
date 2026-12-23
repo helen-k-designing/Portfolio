@@ -3,8 +3,10 @@ import { inject } from '@angular/core';
 import { BehaviorSubject, catchError, filter, switchMap, take, throwError } from 'rxjs';
 import { HttpAuthService } from './http-auth.service';
 
+type RefreshState = string | null | false;
+
 let isRefreshing = false;
-const refreshSubject$ = new BehaviorSubject<string | null>(null);
+const refreshSubject$ = new BehaviorSubject<RefreshState>(null);
 
 function attachBearer(req: HttpRequest<unknown>, token: string | null): HttpRequest<unknown> {
   if (!token) {
@@ -21,10 +23,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(HttpAuthService);
 
   const isAuthEndpoint =
-    req.url.includes('/api/auth/login') ||
-    req.url.includes('/api/auth/register') ||
-    req.url.includes('/api/auth/refresh') ||
-    req.url.includes('/api/auth/logout');
+    req.url.includes('/auth/login') ||
+    req.url.includes('/auth/register') ||
+    req.url.includes('/auth/verify-email') ||
+    req.url.includes('/auth/resend-verification') ||
+    req.url.includes('/auth/refresh') ||
+    req.url.includes('/auth/logout');
 
   const requestWithToken = isAuthEndpoint ? req : attachBearer(req, auth.accessToken());
 
@@ -42,7 +46,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           switchMap((tokens) => {
             isRefreshing = false;
             const nextToken = tokens?.accessToken ?? null;
-            refreshSubject$.next(nextToken);
+            refreshSubject$.next(nextToken ?? false);
 
             if (!nextToken) {
               return throwError(() => error);
@@ -52,16 +56,21 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           }),
           catchError((refreshErr) => {
             isRefreshing = false;
-            refreshSubject$.next(null);
+            refreshSubject$.next(false);
             return throwError(() => refreshErr);
           })
         );
       }
 
       return refreshSubject$.pipe(
-        filter((token): token is string => token !== null),
+        filter((state): state is string | false => state !== null),
         take(1),
-        switchMap((token) => next(attachBearer(req, token)))
+        switchMap((state) => {
+          if (state === false) {
+            return throwError(() => error);
+          }
+          return next(attachBearer(req, state));
+        })
       );
     })
   );

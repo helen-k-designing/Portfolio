@@ -83,6 +83,10 @@
 
     <app-developer-panel />
 
+    @if (actionError()) {
+      <p class="create-post-error" role="alert">{{ actionError() }}</p>
+    }
+
     <!-- Сітка карток -->
     <div class="posts-grid">
       @for (post of blogService.filteredPosts(); track post.id) {
@@ -134,13 +138,17 @@
         </article>
       } @empty {
         <div class="empty-state">
-          <p>За вашим запитом дописів не знайдено. Спробуйте змінити фільтр.</p>
-          <button
-            type="button"
-            class="pill-btn"
-            (click)="blogService.resetFilters()">
-            Скинути фільтри
-          </button>
+          @if (blogService.isLoading()) {
+            <p>Завантаження публікацій...</p>
+          } @else {
+            <p>За вашим запитом дописів не знайдено. Спробуйте змінити фільтр.</p>
+            <button
+              type="button"
+              class="pill-btn"
+              (click)="blogService.resetFilters()">
+              Скинути фільтри
+            </button>
+          }
         </div>
       }
     </div>
@@ -214,12 +222,22 @@
           </label>
 
           <label class="field-label">
+            Файл обкладинки (JPG, PNG, WEBP, GIF, до 5 МБ)
+            <input
+              type="file"
+              class="field-input"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              [disabled]="isUploadingCover() || isSaving()"
+              (change)="onCoverFileSelected($event, 'create')" />
+          </label>
+
+          <label class="field-label">
             URL зображення (необов’язково)
             <input
               type="url"
               class="field-input"
               name="createImageUrl"
-              placeholder="https://..."
+              placeholder="https://... або /uploads/covers/..."
               [ngModel]="createImageUrl()"
               (ngModelChange)="createImageUrl.set($event)" />
           </label>
@@ -251,10 +269,16 @@
           }
 
           <div class="admin-form-actions">
-            <button type="submit" class="pill-btn active">Опублікувати</button>
+            <button
+              type="submit"
+              class="pill-btn active"
+              [disabled]="isSaving() || isUploadingCover()">
+              {{ isSaving() ? 'Збереження...' : 'Опублікувати' }}
+            </button>
             <button
               type="button"
               class="pill-btn ghost-btn"
+              [disabled]="isSaving() || isUploadingCover()"
               (click)="closeCreatePostModal()">
               Скасувати
             </button>
@@ -291,14 +315,16 @@
             <button
               type="button"
               class="admin-btn edit"
+              [disabled]="isSaving()"
               (click)="beginEdit(post)">
               Редагувати статтю
             </button>
             <button
               type="button"
               class="admin-btn delete"
+              [disabled]="isSaving()"
               (click)="removePost(post.id)">
-              Видалити статтю
+              {{ isSaving() ? 'Видалення...' : 'Видалити статтю' }}
             </button>
           </div>
         }
@@ -356,6 +382,37 @@
             </label>
 
             <label class="field-label">
+              Файл обкладинки (JPG, PNG, WEBP, GIF, до 5 МБ)
+              <input
+                type="file"
+                class="field-input"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                [disabled]="isUploadingCover() || isSaving()"
+                (change)="onCoverFileSelected($event, 'edit')" />
+            </label>
+
+            <label class="field-label">
+              URL зображення
+              <input
+                type="url"
+                class="field-input"
+                name="editImageUrl"
+                placeholder="https://... або /uploads/covers/..."
+                [ngModel]="editImageUrl()"
+                (ngModelChange)="editImageUrl.set($event)" />
+            </label>
+
+            <label class="field-label">
+              Теги через кому
+              <input
+                type="text"
+                class="field-input"
+                name="editTags"
+                [ngModel]="editTags()"
+                (ngModelChange)="editTags.set($event)" />
+            </label>
+
+            <label class="field-label">
               Фрагмент коду (необов’язково)
               <textarea
                 rows="4"
@@ -366,10 +423,16 @@
             </label>
 
             <div class="admin-form-actions">
-              <button type="submit" class="pill-btn active">Зберегти зміни</button>
+              <button
+                type="submit"
+                class="pill-btn active"
+                [disabled]="isSaving() || isUploadingCover()">
+                {{ isSaving() ? 'Збереження...' : 'Зберегти зміни' }}
+              </button>
               <button
                 type="button"
                 class="pill-btn ghost-btn"
+                [disabled]="isSaving() || isUploadingCover()"
                 (click)="blogService.cancelEditPost()">
                 Скасувати
               </button>

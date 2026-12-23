@@ -7,4 +7,5 @@ export const environment: AppEnvironment = {
   useMockBackend: false,
   backendProvider: 'express',
   apiBaseUrl: '/api',
+  apiOrigin: 'http://localhost:3000',
 };

@@ -2,6 +2,7 @@ import {
   Component,
   OnInit,
   AfterViewInit,
+  OnDestroy,
   HostListener,
   inject,
   signal,
@@ -14,6 +15,7 @@ import { ChatModalComponent } from '../../chat-modal/chat-modal.component';
 import { PROJECT_SLIDERS, ProjectSliderItem } from '../gallery/gallery-sliders.data';
 import { BlogService } from '../blog/blog.service';
 import { toSafeYoutubeEmbedUrl } from '../../shared/youtube.util';
+import { ModalScrollService } from '../../core/ui/modal-scroll.service';
 
 type SlideMediaType = 'image' | 'video' | 'youtube';
 
@@ -38,9 +40,10 @@ interface FlexibleSlide {
     './home-responsive.css',
   ],
 })
-export class HomeComponent implements OnInit, AfterViewInit {
+export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly viewportScroller = inject(ViewportScroller);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly modalScroll = inject(ModalScrollService);
   readonly blogService = inject(BlogService);
 
   isChatOpen = signal(false);
@@ -49,6 +52,7 @@ export class HomeComponent implements OnInit, AfterViewInit {
 
   readonly activeProject = signal<ProjectSliderItem | null>(null);
   readonly activeSlideIndex = signal<number>(0);
+  private isPreviewLocked = false;
 
   readonly activeSlides = computed<FlexibleSlide[]>(() => {
     const proj = this.activeProject() as
@@ -90,6 +94,10 @@ export class HomeComponent implements OnInit, AfterViewInit {
       this.viewportScroller.scrollToPosition([0, 0]);
       window.scrollTo(0, 0);
     }, 0);
+  }
+
+  ngOnDestroy(): void {
+    this.unlockPreviewScroll();
   }
 
   private detectMediaType(slide: FlexibleSlide): SlideMediaType {
@@ -145,11 +153,13 @@ export class HomeComponent implements OnInit, AfterViewInit {
   openProjectPreview(project: ProjectSliderItem): void {
     this.activeProject.set(project);
     this.activeSlideIndex.set(0);
+    this.lockPreviewScroll();
   }
 
   closeProjectPreview(): void {
     this.activeProject.set(null);
     this.activeSlideIndex.set(0);
+    this.unlockPreviewScroll();
   }
 
   prevSlide(): void {
@@ -169,5 +179,17 @@ export class HomeComponent implements OnInit, AfterViewInit {
     if (this.activeProject()) {
       this.closeProjectPreview();
     }
+  }
+
+  private lockPreviewScroll(): void {
+    if (this.isPreviewLocked) return;
+    this.modalScroll.lock();
+    this.isPreviewLocked = true;
+  }
+
+  private unlockPreviewScroll(): void {
+    if (!this.isPreviewLocked) return;
+    this.modalScroll.unlock();
+    this.isPreviewLocked = false;
   }
 }

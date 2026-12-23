@@ -1,26 +1,47 @@
 import { Routes } from '@angular/router';
-import { HomeComponent } from './pages/home/home.component';
-import { AboutComponent } from './pages/about/about.component';
-import { GalleryComponent } from './pages/gallery/gallery.component';
-import { ContactComponent } from './pages/contact/contact.component';
-import { BlogComponent } from './pages/blog/blog.component';
-import { BlogDetailComponent } from './pages/blog-detail/blog-detail.component';
 import { authGuard } from './core/auth/auth.guard';
 import { roleGuard } from './core/auth/role.guard';
 
 export const routes: Routes = [
-  { path: '', component: HomeComponent },
-  { path: 'blog', component: BlogComponent },
+  {
+    path: '',
+    loadComponent: () =>
+      import('./pages/home/home.component').then((m) => m.HomeComponent),
+  },
+  {
+    path: 'blog',
+    loadComponent: () =>
+      import('./pages/blog/blog.component').then((m) => m.BlogComponent),
+  },
   {
     path: 'blog/manage',
-    component: BlogComponent,
+    loadComponent: () =>
+      import('./pages/blog/blog.component').then((m) => m.BlogComponent),
     canActivate: [authGuard, roleGuard],
     data: { roles: ['admin', 'developer'], permissions: ['canManagePosts'] },
   },
-  { path: 'blog/:id', component: BlogDetailComponent },
-  { path: 'gallery', component: GalleryComponent },
-  { path: 'about', component: AboutComponent },
-  { path: 'contact', component: ContactComponent },
+  {
+    path: 'blog/:id',
+    loadComponent: () =>
+      import('./pages/blog-detail/blog-detail.component').then(
+        (m) => m.BlogDetailComponent
+      ),
+  },
+  {
+    path: 'gallery',
+    loadComponent: () =>
+      import('./pages/gallery/gallery.component').then((m) => m.GalleryComponent),
+  },
+  {
+    path: 'about',
+    loadComponent: () =>
+      import('./pages/about/about.component').then((m) => m.AboutComponent),
+  },
+  {
+    path: 'contact',
+    loadComponent: () =>
+      import('./pages/contact/contact.component').then((m) => m.ContactComponent),
+  },
 
   // Тимчасові маршрути під гарди (доки немає окремих сторінок)
   {

@@ -33,6 +33,7 @@ interface AuthSessionPayload extends Partial<AuthResponse>, VerificationResponse
 }
 
 const USER_KEY = 'helen_k_http_user_v1';
+const SESSION_HINT_KEY = 'helen_k_has_session_v1';
 
 const LEGACY_STORAGE_KEYS = [
   'helen_k_auth_user_v1',
@@ -52,7 +53,7 @@ export class HttpAuthService {
   private readonly userSignal = signal<AuthUser | null>(this.readStorage<AuthUser>(USER_KEY));
   private readonly accessTokenSignal = signal<string | null>(null);
   private readonly hasSessionCookieSignal = signal<boolean>(
-    this.readStorage<AuthUser>(USER_KEY) !== null
+    this.readStorage<boolean>(SESSION_HINT_KEY) === true
   );
   private readonly verificationModeSignal = signal<EmailVerificationMode>('stub');
   private readonly requiresEmailVerificationSignal = signal<boolean>(false);
@@ -126,7 +127,7 @@ export class HttpAuthService {
         { withCredentials: true }
       )
       .pipe(
-        tap((res) => this.applySession(res)),
+        tap((res) => this.applySession(res, true)),
         map((res) => res.user as AuthUser),
         catchError((err) => this.handleError(err, 'Невірний email або пароль.')),
         finalize(() => this.loadingSignal.set(false))
@@ -148,7 +149,7 @@ export class HttpAuthService {
         { withCredentials: true }
       )
       .pipe(
-        tap((res) => this.applySession(res)),
+        tap((res) => this.applySession(res, true)),
         map((res) => res.user ?? null),
         catchError((err) => this.handleError(err, 'Не вдалося зареєструватися.')),
         finalize(() => this.loadingSignal.set(false))
@@ -170,7 +171,7 @@ export class HttpAuthService {
       )
       .pipe(
         tap((res) => {
-          this.applySession(res);
+          this.applySession(res, false);
           this.requiresEmailVerificationSignal.set(false);
           this.resendAvailableAtSignal.set(null);
         }),
@@ -207,7 +208,7 @@ export class HttpAuthService {
   }
 
   refreshTokens(): Observable<AuthTokens | null> {
-    if (!this.hasSessionCookieSignal() && !this.userSignal()) {
+    if (!this.hasSessionCookieSignal() && !this.accessTokenSignal()) {
       this.clearSession();
       return of(null);
     }
@@ -226,7 +227,7 @@ export class HttpAuthService {
       )
       .pipe(
         tap((res) => {
-          this.applySession(res);
+          this.applySession(res, true);
           this.lastSilentRefreshAt = Date.now();
         }),
         map((res) =>
@@ -253,7 +254,7 @@ export class HttpAuthService {
   }
 
   silentRefresh(): Observable<boolean> {
-    if (!this.hasSessionCookieSignal() && !this.userSignal()) {
+    if (!this.hasSessionCookieSignal() && !this.accessTokenSignal()) {
       return of(false);
     }
 
@@ -300,7 +301,6 @@ export class HttpAuthService {
       tap((user) => {
         this.userSignal.set(user);
         this.writeStorage(USER_KEY, user);
-        this.closeProfileModal();
       }),
       catchError((err) => this.handleError(err, 'Не вдалося оновити профіль.')),
       finalize(() => this.loadingSignal.set(false))
@@ -375,7 +375,7 @@ export class HttpAuthService {
   private requestProfileWithRetry<T>(requestFn: () => Observable<T>): Observable<T> {
     return requestFn().pipe(
       catchError((err: HttpErrorResponse) => {
-        if (err.status !== 401 || (!this.hasSessionCookieSignal() && !this.userSignal())) {
+        if (err.status !== 401 || (!this.hasSessionCookieSignal() && !this.accessTokenSignal())) {
           return throwError(() => err);
         }
 
@@ -391,7 +391,7 @@ export class HttpAuthService {
     );
   }
 
-  private applySession(res: AuthSessionPayload): void {
+  private applySession(res: AuthSessionPayload, markSessionCookie: boolean): void {
     const nextUser = res.user ?? this.userSignal();
     const nextAccess = res.accessToken ?? this.accessTokenSignal();
 
@@ -406,10 +406,13 @@ export class HttpAuthService {
     }
 
     this.userSignal.set(nextUser);
-    this.hasSessionCookieSignal.set(Boolean(nextUser || nextAccess));
-
     if (nextAccess) {
       this.accessTokenSignal.set(nextAccess);
+    }
+
+    if (markSessionCookie && nextAccess) {
+      this.hasSessionCookieSignal.set(true);
+      this.writeStorage(SESSION_HINT_KEY, true);
     }
 
     if (nextUser) {
@@ -426,6 +429,7 @@ export class HttpAuthService {
     this.resendAvailableAtSignal.set(null);
 
     this.removeStorage(USER_KEY);
+    this.removeStorage(SESSION_HINT_KEY);
     this.cleanupLegacyStorage();
   }
 

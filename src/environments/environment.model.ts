@@ -5,4 +5,5 @@ export interface AppEnvironment {
   useMockBackend: boolean;
   backendProvider: BackendProvider;
   apiBaseUrl: string;
+  apiOrigin?: string;
 }

@@ -7,7 +7,9 @@ export interface BlogStorageAdapter {
   getLikedIds(): Promise<string[]>;
   saveLikedIds(ids: string[]): Promise<void>;
   getComments(postId?: string | number): Promise<BlogComment[]>;
+  saveComments(comments: BlogComment[]): Promise<void>;
   addComment(comment: Omit<BlogComment, 'id' | 'createdAt'>): Promise<BlogComment>;
+  resetComments(): Promise<void>;
   clearAll(): Promise<void>;
 }
 
@@ -57,12 +59,21 @@ export class LocalStorageAdapter implements BlogStorageAdapter {
     this.writeStorage(LIKED_IDS_STORAGE_KEY, JSON.stringify(ids));
   }
 
-  async getComments(postId?: string | number): Promise<BlogComment[]> {
+  getCommentsSync(postId?: string | number): BlogComment[] {
     const all = this.readAllComments();
     if (postId === undefined) {
       return all;
     }
     return all.filter((comment) => String(comment.postId) === String(postId));
+  }
+
+  async getComments(postId?: string | number): Promise<BlogComment[]> {
+    return this.getCommentsSync(postId);
+  }
+
+  async saveComments(comments: BlogComment[]): Promise<void> {
+    this.removeStorage(COMMENTS_CLEARED_FLAG_KEY);
+    this.writeStorage(COMMENTS_STORAGE_KEY, JSON.stringify(comments));
   }
 
   async addComment(
@@ -76,9 +87,13 @@ export class LocalStorageAdapter implements BlogStorageAdapter {
 
     const all = this.readAllComments();
     const updated = [nextComment, ...all];
-    this.removeStorage(COMMENTS_CLEARED_FLAG_KEY);
-    this.writeStorage(COMMENTS_STORAGE_KEY, JSON.stringify(updated));
+    await this.saveComments(updated);
     return nextComment;
+  }
+
+  async resetComments(): Promise<void> {
+    this.removeStorage(COMMENTS_CLEARED_FLAG_KEY);
+    this.removeStorage(COMMENTS_STORAGE_KEY);
   }
 
   async clearAll(): Promise<void> {

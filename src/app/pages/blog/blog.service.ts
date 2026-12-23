@@ -1,5 +1,8 @@
-import { computed, Injectable, OnDestroy, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { computed, Injectable, OnDestroy, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { ModalScrollService } from '../../core/ui/modal-scroll.service';
 import { BLOG_POSTS } from './blog.data';
 import { BlogCategory, BlogPost } from './blog.model';
 import {
@@ -22,17 +25,45 @@ export interface CreateBlogPostInput {
   tagsText?: string;
 }
 
+export interface UpdateBlogPostInput {
+  title: string;
+  excerpt: string;
+  category: BlogCategory | string;
+  contentText: string;
+  codeSnippet?: string;
+  imageUrl?: string;
+  tagsText?: string;
+}
+
+interface ApiListResponse<T> {
+  items?: T[];
+  posts?: T[];
+  data?: T[];
+}
+
+interface LikeApiResponse {
+  post?: BlogPost;
+  likes?: number;
+}
+
 @Injectable({
   providedIn: 'root',
 })
 export class BlogService implements OnDestroy {
+  private readonly http = inject(HttpClient);
+  private readonly modalScroll = inject(ModalScrollService);
   private readonly storage: BlogStorageAdapter = new LocalStorageAdapter(
     BLOG_POSTS
   );
 
+  private readonly apiBaseUrl = environment.apiBaseUrl.replace(/\/+$/, '');
+  private readonly postsEndpoint = `${this.apiBaseUrl}/posts`;
+
   // 1. Базове сховище всіх статей та лайків
   private readonly postsSignal = signal<BlogPost[]>(BLOG_POSTS);
   private readonly likedPostIdsSignal = signal<string[]>([]);
+  readonly isLoading = signal<boolean>(false);
+  readonly errorMessage = signal<string | null>(null);
 
   // 2. Стан фільтрів, редагування, створення та активної статті
   readonly selectedCategory = signal<BlogCategory>('all');
@@ -41,8 +72,7 @@ export class BlogService implements OnDestroy {
   readonly editingPostId = signal<number | string | null>(null);
   readonly isCreateModalOpen = signal<boolean>(false);
 
-  // Збережений стан overflow до блокування модалкою
-  private previousBodyOverflow: string | null = null;
+  // Чи утримує цей сервіс активне блокування скролу в ModalScrollService
   private isBodyScrollLocked = false;
 
   // 3. Довідник категорій для кнопок-пігулок
@@ -97,24 +127,41 @@ export class BlogService implements OnDestroy {
     this.unlockBodyScroll();
   }
 
+  private get useRemoteApi(): boolean {
+    return !environment.useMockBackend && Boolean(this.apiBaseUrl);
+  }
+
   async initFromStorage(): Promise<void> {
-    if (!environment.useMockBackend) {
-      // Місце під майбутній запит до зовнішнього API / BaaS
+    this.errorMessage.set(null);
+
+    const savedLikedIds = await this.storage.getLikedIds();
+    this.likedPostIdsSignal.set(savedLikedIds);
+
+    if (this.useRemoteApi) {
+      this.isLoading.set(true);
+      try {
+        const remotePosts = await this.fetchRemotePosts();
+        this.postsSignal.set(remotePosts);
+        await this.storage.savePosts(remotePosts);
+        return;
+      } catch {
+        this.errorMessage.set(
+          'Не вдалося завантажити статті з сервера. Показано локальну копію.'
+        );
+      } finally {
+        this.isLoading.set(false);
+      }
     }
 
-    const [savedPosts, savedLikedIds] = await Promise.all([
-      this.storage.getPosts(),
-      this.storage.getLikedIds(),
-    ]);
-
+    const savedPosts = await this.storage.getPosts();
     this.postsSignal.set(savedPosts);
-    this.likedPostIdsSignal.set(savedLikedIds);
   }
 
   async resetDemoData(): Promise<void> {
     await this.storage.clearAll();
     this.postsSignal.set([...BLOG_POSTS]);
     this.likedPostIdsSignal.set([]);
+    this.errorMessage.set(null);
     this.resetFilters();
     this.closePost();
     this.closeCreateModal();
@@ -125,7 +172,7 @@ export class BlogService implements OnDestroy {
     return this.likedPostIdsSignal().includes(String(postId));
   }
 
-  // Лайки доступні гостям та всім відвідувачам
+  // Лайки доступні гостям та всім відвідувачам (локально + синк через POST /posts/:id/like)
   toggleLike(postId: number | string): void {
     const idKey = String(postId);
     const currentLiked = new Set(this.likedPostIdsSignal());
@@ -137,13 +184,14 @@ export class BlogService implements OnDestroy {
       currentLiked.add(idKey);
     }
 
-    const delta = alreadyLiked ? -1 : 1;
+    const delta: 1 | -1 = alreadyLiked ? -1 : 1;
+
     const updatedPosts = this.postsSignal().map((post) => {
       if (String(post.id) !== idKey) {
         return post;
       }
-      const nextLikes = Math.max(0, (post.likes ?? 0) + delta);
-      const updated = { ...post, likes: nextLikes };
+      const nextLikesCount = Math.max(0, (post.likes ?? 0) + delta);
+      const updated = { ...post, likes: nextLikesCount };
       if (this.activePost() && String(this.activePost()!.id) === idKey) {
         this.activePost.set(updated);
       }
@@ -156,6 +204,10 @@ export class BlogService implements OnDestroy {
 
     void this.storage.saveLikedIds(nextLikedIds);
     void this.storage.savePosts(updatedPosts);
+
+    if (this.useRemoteApi) {
+      void this.syncLikeToApi(postId, delta);
+    }
   }
 
   // 8. Пошук статті за id (використовується на сторінці деталей /blog/:id)
@@ -225,7 +277,227 @@ export class BlogService implements OnDestroy {
   }
 
   // 11. Створення, редагування та видалення постів (викликається з UI лише для admin/developer)
-  createPost(input: CreateBlogPostInput): BlogPost {
+  async createPost(input: CreateBlogPostInput): Promise<BlogPost> {
+    this.errorMessage.set(null);
+    const draftPost = this.buildPostFromInput(input);
+
+    if (!this.useRemoteApi) {
+      const updatedPosts = [draftPost, ...this.postsSignal()];
+      this.postsSignal.set(updatedPosts);
+      await this.storage.savePosts(updatedPosts);
+      this.closeCreateModal();
+      return draftPost;
+    }
+
+    const previousPosts = this.postsSignal();
+    const optimisticPosts = [draftPost, ...previousPosts];
+    this.postsSignal.set(optimisticPosts);
+
+    try {
+      const created = await firstValueFrom(
+        this.http.post<BlogPost | { post?: BlogPost; data?: BlogPost }>(
+          this.postsEndpoint,
+          this.toApiPayload(draftPost),
+          { withCredentials: true }
+        )
+      );
+      const normalizedPost = this.extractSinglePost(created) ?? draftPost;
+      const finalPosts = [
+        normalizedPost,
+        ...previousPosts.filter((p) => String(p.id) !== String(draftPost.id)),
+      ];
+      this.postsSignal.set(finalPosts);
+      await this.storage.savePosts(finalPosts);
+      this.closeCreateModal();
+      return normalizedPost;
+    } catch (err) {
+      this.postsSignal.set(previousPosts);
+      this.errorMessage.set('Не вдалося створити статтю на сервері.');
+      throw err;
+    }
+  }
+
+  async updatePost(
+    postId: number | string,
+    changes: UpdateBlogPostInput
+  ): Promise<void> {
+    this.errorMessage.set(null);
+    const previousPosts = this.postsSignal();
+    const previousActive = this.activePost();
+
+    const updatedPosts = previousPosts.map((post) => {
+      if (String(post.id) !== String(postId)) {
+        return post;
+      }
+      return this.applyChangesToPost(post, changes);
+    });
+
+    const updatedTarget = updatedPosts.find(
+      (post) => String(post.id) === String(postId)
+    );
+
+    this.postsSignal.set(updatedPosts);
+    if (updatedTarget && this.activePost() && String(this.activePost()!.id) === String(postId)) {
+      this.activePost.set(updatedTarget);
+    }
+    this.editingPostId.set(null);
+
+    if (!this.useRemoteApi || !updatedTarget) {
+      await this.storage.savePosts(updatedPosts);
+      return;
+    }
+
+    try {
+      const response = await firstValueFrom(
+        this.http.patch<BlogPost | { post?: BlogPost; data?: BlogPost }>(
+          `${this.postsEndpoint}/${encodeURIComponent(String(postId))}`,
+          this.toApiPayload(updatedTarget),
+          { withCredentials: true }
+        )
+      );
+      const serverPost = this.extractSinglePost(response) ?? updatedTarget;
+      const syncedPosts = this.postsSignal().map((post) =>
+        String(post.id) === String(postId) ? serverPost : post
+      );
+      this.postsSignal.set(syncedPosts);
+      if (this.activePost() && String(this.activePost()!.id) === String(postId)) {
+        this.activePost.set(serverPost);
+      }
+      await this.storage.savePosts(syncedPosts);
+    } catch (err) {
+      this.postsSignal.set(previousPosts);
+      this.activePost.set(previousActive);
+      this.editingPostId.set(postId);
+      this.errorMessage.set('Не вдалося оновити статтю на сервері.');
+      throw err;
+    }
+  }
+
+  async deletePost(postId: number | string): Promise<void> {
+    this.errorMessage.set(null);
+    const previousPosts = this.postsSignal();
+    const previousActive = this.activePost();
+
+    const updatedPosts = previousPosts.filter(
+      (post) => String(post.id) !== String(postId)
+    );
+
+    this.postsSignal.set(updatedPosts);
+    if (this.activePost() && String(this.activePost()!.id) === String(postId)) {
+      this.closePost();
+    }
+
+    if (!this.useRemoteApi) {
+      await this.storage.savePosts(updatedPosts);
+      return;
+    }
+
+    try {
+      await firstValueFrom(
+        this.http.delete<void>(
+          `${this.postsEndpoint}/${encodeURIComponent(String(postId))}`,
+          { withCredentials: true }
+        )
+      );
+      await this.storage.savePosts(updatedPosts);
+    } catch (err) {
+      this.postsSignal.set(previousPosts);
+      this.activePost.set(previousActive);
+      this.errorMessage.set('Не вдалося видалити статтю на сервері.');
+      throw err;
+    }
+  }
+
+  private async fetchRemotePosts(): Promise<BlogPost[]> {
+    const response = await firstValueFrom(
+      this.http.get<BlogPost[] | ApiListResponse<BlogPost>>(this.postsEndpoint, {
+        withCredentials: true,
+      })
+    );
+
+    if (Array.isArray(response)) {
+      return response;
+    }
+    return response.items ?? response.posts ?? response.data ?? [];
+  }
+
+  private async syncLikeToApi(postId: number | string, delta: 1 | -1): Promise<void> {
+    const idKey = String(postId);
+    try {
+      const response = await firstValueFrom(
+        this.http.post<LikeApiResponse>(
+          `${this.postsEndpoint}/${encodeURIComponent(idKey)}/like`,
+          { delta },
+          { withCredentials: true }
+        )
+      );
+
+      const serverLikes =
+        typeof response?.likes === 'number'
+          ? Math.max(0, response.likes)
+          : typeof response?.post?.likes === 'number'
+            ? Math.max(0, response.post.likes)
+            : null;
+
+      if (serverLikes === null) {
+        return;
+      }
+
+      const syncedPosts = this.postsSignal().map((post) => {
+        if (String(post.id) !== idKey) {
+          return post;
+        }
+        const updated = response?.post
+          ? { ...response.post, likes: serverLikes }
+          : { ...post, likes: serverLikes };
+        if (this.activePost() && String(this.activePost()!.id) === idKey) {
+          this.activePost.set(updated);
+        }
+        return updated;
+      });
+
+      this.postsSignal.set(syncedPosts);
+      await this.storage.savePosts(syncedPosts);
+    } catch {
+      // Не блокуємо UX гостя, якщо бекенд тимчасово недоступний
+    }
+  }
+
+  private extractSinglePost(
+    payload: BlogPost | { post?: BlogPost; data?: BlogPost } | null | undefined
+  ): BlogPost | null {
+    if (!payload) {
+      return null;
+    }
+    if ('id' in payload && 'title' in payload) {
+      return payload;
+    }
+    if ('post' in payload && payload.post) {
+      return payload.post;
+    }
+    if ('data' in payload && payload.data) {
+      return payload.data;
+    }
+    return null;
+  }
+
+  private toApiPayload(post: BlogPost): Partial<BlogPost> {
+    return {
+      title: post.title,
+      excerpt: post.excerpt,
+      content: post.content,
+      codeSnippet: post.codeSnippet,
+      category: post.category,
+      categoryLabel: post.categoryLabel,
+      date: post.date,
+      readTime: post.readTime,
+      imageUrl: post.imageUrl,
+      tags: post.tags,
+      likes: post.likes,
+    };
+  }
+
+  private buildPostFromInput(input: CreateBlogPostInput): BlogPost {
     const title = input.title.trim();
     const excerpt = input.excerpt.trim();
     const category = input.category || 'frontend';
@@ -252,7 +524,7 @@ export class BlogService implements OnDestroy {
     const imageUrl = input.imageUrl?.trim() ? input.imageUrl.trim() : undefined;
     const codeSnippet = input.codeSnippet?.trim() ? input.codeSnippet : undefined;
 
-    const newPost: BlogPost = {
+    return {
       id: `post_${Date.now()}`,
       title,
       excerpt,
@@ -269,89 +541,52 @@ export class BlogService implements OnDestroy {
       tags: tags.length > 0 ? tags : ['Блог'],
       likes: 0,
     };
-
-    const updatedPosts = [newPost, ...this.postsSignal()];
-    this.postsSignal.set(updatedPosts);
-    void this.storage.savePosts(updatedPosts);
-    this.closeCreateModal();
-
-    return newPost;
   }
 
-  updatePost(
-    postId: number | string,
-    changes: {
-      title: string;
-      excerpt: string;
-      category: BlogCategory | string;
-      contentText: string;
-      codeSnippet?: string;
-    }
-  ): void {
+  private applyChangesToPost(post: BlogPost, changes: UpdateBlogPostInput): BlogPost {
     const categoryOption = this.categories.find((c) => c.id === changes.category);
     const paragraphs = changes.contentText
       .split(/\n\s*\n/)
       .map((p) => p.trim())
       .filter(Boolean);
 
-    const updatedPosts = this.postsSignal().map((post) => {
-      if (String(post.id) !== String(postId)) {
-        return post;
-      }
+    const tags =
+      changes.tagsText !== undefined
+        ? changes.tagsText
+            .split(',')
+            .map((t) => t.replace(/^#/, '').trim())
+            .filter(Boolean)
+        : post.tags;
 
-      const updated: BlogPost = {
-        ...post,
-        title: changes.title.trim() || post.title,
-        excerpt: changes.excerpt.trim() || post.excerpt,
-        category: changes.category,
-        categoryLabel:
-          categoryOption && categoryOption.id !== 'all'
-            ? categoryOption.label
-            : post.categoryLabel,
-        content: paragraphs.length > 0 ? paragraphs : post.content,
-        codeSnippet: changes.codeSnippet?.trim() ? changes.codeSnippet : undefined,
-      };
-
-      if (this.activePost() && String(this.activePost()!.id) === String(postId)) {
-        this.activePost.set(updated);
-      }
-
-      return updated;
-    });
-
-    this.postsSignal.set(updatedPosts);
-    this.editingPostId.set(null);
-    void this.storage.savePosts(updatedPosts);
-  }
-
-  deletePost(postId: number | string): void {
-    const updatedPosts = this.postsSignal().filter(
-      (post) => String(post.id) !== String(postId)
-    );
-
-    this.postsSignal.set(updatedPosts);
-    void this.storage.savePosts(updatedPosts);
-
-    if (this.activePost() && String(this.activePost()!.id) === String(postId)) {
-      this.closePost();
-    }
+    return {
+      ...post,
+      title: changes.title.trim() || post.title,
+      excerpt: changes.excerpt.trim() || post.excerpt,
+      category: changes.category,
+      categoryLabel:
+        categoryOption && categoryOption.id !== 'all'
+          ? categoryOption.label
+          : post.categoryLabel,
+      content: paragraphs.length > 0 ? paragraphs : post.content,
+      codeSnippet: changes.codeSnippet?.trim() ? changes.codeSnippet : undefined,
+      imageUrl: changes.imageUrl !== undefined ? changes.imageUrl.trim() || undefined : post.imageUrl,
+      tags: tags.length > 0 ? tags : post.tags,
+    };
   }
 
   private lockBodyScroll(): void {
-    if (typeof document === 'undefined' || this.isBodyScrollLocked) {
+    if (this.isBodyScrollLocked) {
       return;
     }
-    this.previousBodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    this.modalScroll.lock();
     this.isBodyScrollLocked = true;
   }
 
   private unlockBodyScroll(): void {
-    if (typeof document === 'undefined' || !this.isBodyScrollLocked) {
+    if (!this.isBodyScrollLocked) {
       return;
     }
-    document.body.style.overflow = this.previousBodyOverflow ?? '';
-    this.previousBodyOverflow = null;
+    this.modalScroll.unlock();
     this.isBodyScrollLocked = false;
   }
 }

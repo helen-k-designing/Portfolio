@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { UserRole } from '../../../../../core/auth/auth.models';
 import { HttpAuthService } from '../../../../../core/auth/http-auth.service';
@@ -25,6 +25,21 @@ export class PostCommentsComponent {
   readonly comments = computed(() =>
     this.commentsService.commentsForPost(this.postId())()
   );
+
+  constructor() {
+    effect(() => {
+      this.postId();
+      this.errorMessage.set(null);
+      this.submittedNotice.set(false);
+    });
+  }
+
+  onCommentTextChange(value: string): void {
+    this.commentText.set(value);
+    if (this.submittedNotice()) {
+      this.submittedNotice.set(false);
+    }
+  }
 
   onSubmit(): void {
     if (this.isSubmitting()) return;
