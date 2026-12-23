@@ -14,9 +14,10 @@ interface CalendarDayCell {
   isToday: boolean;
 }
 
-const ROLE_LABELS_UA: Record<UserRole, string> = {
+const ROLE_LABELS_UA: Partial<Record<UserRole, string>> & Record<string, string> = {
   guest: 'Гість',
   user: 'Користувач',
+  author: 'Автор',
   admin: 'Адміністратор',
   developer: 'Розробник',
 };
@@ -49,7 +50,6 @@ export class UserProfile {
   readonly httpAuth = inject(HttpAuthService);
   readonly currentUser = this.httpAuth.currentUser;
 
-
   readonly closed = output<void>();
   readonly saved = output<void>();
 
@@ -60,6 +60,14 @@ export class UserProfile {
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly isSaving = signal(false);
+
+  // Зміна пароля
+  readonly currentPassword = signal('');
+  readonly newPassword = signal('');
+  readonly confirmPassword = signal('');
+  readonly passwordError = signal<string | null>(null);
+  readonly passwordSuccess = signal<string | null>(null);
+  readonly isChangingPassword = signal(false);
 
   readonly isCalendarOpen = signal(false);
   readonly viewYear = signal(1995);
@@ -134,10 +142,20 @@ export class UserProfile {
     return cells;
   });
 
+  private initializedUserId: string | null = null;
+
   constructor() {
     effect(() => {
       const user = this.httpAuth.currentUser();
-      if (!user) return;
+      if (!user) {
+        this.initializedUserId = null;
+        return;
+      }
+
+      if (this.initializedUserId === user.id) {
+        return;
+      }
+      this.initializedUserId = user.id;
 
       const parts = (user.name ?? '').trim().split(/\s+/).filter(Boolean);
       this.firstName.set(user.firstName ?? parts[0] ?? '');
@@ -147,12 +165,23 @@ export class UserProfile {
       this.birthDate.set(user.birthDate ?? '');
       this.bio.set(user.bio ?? '');
       this.errorMessage.set(null);
+      this.successMessage.set(null);
       this.syncCalendarViewFromBirthDate(user.birthDate);
     });
   }
 
   getRoleLabel(role: UserRole): string {
     return ROLE_LABELS_UA[role] ?? role;
+  }
+
+  onProfileFieldChange(): void {
+    if (this.errorMessage()) this.errorMessage.set(null);
+    if (this.successMessage()) this.successMessage.set(null);
+  }
+
+  onPasswordFieldChange(): void {
+    if (this.passwordError()) this.passwordError.set(null);
+    if (this.passwordSuccess()) this.passwordSuccess.set(null);
   }
 
   toggleCalendar(): void {
@@ -168,11 +197,13 @@ export class UserProfile {
     this.viewYear.set(Number(cell.isoDate.slice(0, 4)));
     this.viewMonth.set(Number(cell.isoDate.slice(5, 7)) - 1);
     this.isCalendarOpen.set(false);
+    this.onProfileFieldChange();
   }
 
   clearBirthDate(event: MouseEvent): void {
     event.stopPropagation();
     this.birthDate.set('');
+    this.onProfileFieldChange();
   }
 
   prevMonth(): void {
@@ -210,13 +241,19 @@ export class UserProfile {
   onSubmit(): void {
     if (this.isSaving()) return;
 
+    const trimmedFirst = this.firstName().trim();
+    if (trimmedFirst.length < 2) {
+      this.errorMessage.set("Ім'я має містити щонайменше 2 символи.");
+      return;
+    }
+
     this.isSaving.set(true);
     this.errorMessage.set(null);
     this.successMessage.set(null);
 
     this.httpAuth
       .updateProfile({
-        firstName: this.firstName().trim(),
+        firstName: trimmedFirst,
         lastName: this.lastName().trim(),
         birthDate: this.birthDate() || undefined,
         bio: this.bio().trim() || undefined,
@@ -230,6 +267,51 @@ export class UserProfile {
         error: (err) => {
           this.errorMessage.set(
             err?.error?.message || err?.message || 'Не вдалося зберегти профіль.'
+          );
+        },
+      });
+  }
+
+  onChangePassword(): void {
+    if (this.isChangingPassword()) return;
+
+    const currentPassword = this.currentPassword();
+    const newPassword = this.newPassword();
+    const confirmPassword = this.confirmPassword();
+
+    this.passwordError.set(null);
+    this.passwordSuccess.set(null);
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      this.passwordError.set('Заповніть усі поля для зміни пароля.');
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      this.passwordError.set('Новий пароль має містити щонайменше 6 символів.');
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      this.passwordError.set('Новий пароль і підтвердження не збігаються.');
+      return;
+    }
+
+    this.isChangingPassword.set(true);
+
+    this.httpAuth
+      .changePassword({ currentPassword, newPassword })
+      .pipe(finalize(() => this.isChangingPassword.set(false)))
+      .subscribe({
+        next: (res) => {
+          this.currentPassword.set('');
+          this.newPassword.set('');
+          this.confirmPassword.set('');
+          this.passwordSuccess.set(res?.message || 'Пароль успішно змінено.');
+        },
+        error: (err) => {
+          this.passwordError.set(
+            err?.error?.message || err?.message || 'Не вдалося змінити пароль.'
           );
         },
       });

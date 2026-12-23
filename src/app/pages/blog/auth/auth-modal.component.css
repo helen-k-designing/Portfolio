@@ -34,11 +34,15 @@
   background: rgba(255, 255, 255, 0.08);
   color: #ffffff;
   cursor: pointer;
-  outline: none !important;
 }
 
 .auth-close:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.18);
+}
+
+.auth-close:focus-visible {
+  outline: 2px solid #d7aaff;
+  outline-offset: 2px;
 }
 
 .auth-tabs {
@@ -56,7 +60,6 @@
   color: rgba(255, 255, 255, 0.8);
   font-size: 13px;
   cursor: pointer;
-  outline: none !important;
 }
 
 .auth-tab.active {
@@ -64,6 +67,11 @@
   color: #28123e;
   border-color: #ffffff;
   font-weight: 500;
+}
+
+.auth-tab:focus-visible {
+  outline: 2px solid #d7aaff;
+  outline-offset: 2px;
 }
 
 .auth-form {
@@ -137,7 +145,6 @@
   color: #ffffff;
   font-size: 13px;
   font-family: inherit;
-  outline: none !important;
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
@@ -145,7 +152,9 @@
   padding-right: 40px;
 }
 
-.auth-input:focus {
+.auth-input:focus-visible {
+  outline: 2px solid #d7aaff;
+  outline-offset: 1px;
   border-color: #d7aaff;
   background: rgba(255, 255, 255, 0.1);
 }
@@ -163,13 +172,17 @@
   background: transparent;
   color: rgba(234, 220, 245, 0.72);
   cursor: pointer;
-  outline: none !important;
   transition: color 0.2s ease, background-color 0.2s ease;
 }
 
 .auth-eye-btn:hover:not(:disabled) {
   color: #ffffff;
   background: rgba(215, 170, 255, 0.14);
+}
+
+.auth-eye-btn:focus-visible {
+  outline: 2px solid #d7aaff;
+  outline-offset: 2px;
 }
 
 .auth-error {
@@ -188,13 +201,17 @@
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  outline: none !important;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .auth-submit:hover:not(:disabled) {
   transform: translateY(-1px);
   box-shadow: 0 8px 20px rgba(215, 170, 255, 0.28);
+}
+
+.auth-submit:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
 }
 
 .auth-submit:disabled,
@@ -221,9 +238,14 @@
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 3px;
-  outline: none !important;
 }
 
 .auth-link-btn:hover:not(:disabled) {
   color: #ffffff;
+}
+
+.auth-link-btn:focus-visible {
+  outline: 2px solid #d7aaff;
+  outline-offset: 2px;
+  border-radius: 4px;
 }

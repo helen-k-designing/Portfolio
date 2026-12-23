@@ -1,5 +1,6 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { environment } from '../../../../environments/environment';
 import { BlogService } from '../blog.service';
 import { HttpAuthService } from '../../../core/auth/http-auth.service';
@@ -12,7 +13,7 @@ import { UserRole } from '../../../core/auth/auth.models';
 @Component({
   selector: 'app-developer-panel',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, FormsModule],
   template: `
     @if (canAccessDeveloperTools()) {
       <aside class="dev-panel" aria-label="Діагностична панель розробника">
@@ -45,16 +46,16 @@ import { UserRole } from '../../../core/auth/auth.models';
         </dl>
 
         <div class="dev-panel__section">
-          <span class="dev-panel__label">Поточна роль сесії:</span>
-          <div class="dev-panel__roles">
+          <span class="dev-panel__label">Доступні ролі системи (лише індикатор):</span>
+          <div class="dev-panel__roles" role="list">
             @for (role of roles; track role) {
-              <button
-                type="button"
+              <span
+                role="listitem"
                 class="dev-chip"
                 [class.is-active]="currentRole() === role"
-                (click)="switchRole(role)">
+                [attr.aria-current]="currentRole() === role ? 'true' : null">
                 {{ role }}
-              </button>
+              </span>
             }
           </div>
         </div>
@@ -69,7 +70,7 @@ import { UserRole } from '../../../core/auth/auth.models';
           </button>
 
           @if (statusMessage()) {
-            <span class="dev-panel__status">{{ statusMessage() }}</span>
+            <span class="dev-panel__status" role="status">{{ statusMessage() }}</span>
           }
         </div>
 
@@ -86,7 +87,7 @@ import { UserRole } from '../../../core/auth/auth.models';
           </div>
 
           @if (usersError()) {
-            <p class="dev-panel__error">{{ usersError() }}</p>
+            <p class="dev-panel__error" role="alert">{{ usersError() }}</p>
           }
 
           <div class="dev-users__list">
@@ -99,12 +100,13 @@ import { UserRole } from '../../../core/auth/auth.models';
 
                 <select
                   class="dev-select"
+                  [attr.aria-label]="'Роль для ' + user.email"
                   [disabled]="updatingUserId() === user.id"
-                  (change)="onRoleChange(user, $event)">
+                  [ngModel]="user.role"
+                  (ngModelChange)="onRoleChange(user, $event)">
                   @for (role of assignableRoles; track role) {
                     <option
                       [value]="role"
-                      [selected]="role === user.role"
                       [disabled]="!canAssignRole(role)">
                       {{ role }}
                     </option>
@@ -203,14 +205,15 @@ import { UserRole } from '../../../core/auth/auth.models';
     }
 
     .dev-chip {
+      display: inline-flex;
+      align-items: center;
       padding: 5px 12px;
       border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.16);
       background: rgba(255, 255, 255, 0.06);
       color: rgba(255, 255, 255, 0.85);
       font-size: 12px;
-      cursor: pointer;
-      outline: none !important;
+      user-select: none;
     }
 
     .dev-chip.is-active {
@@ -236,11 +239,15 @@ import { UserRole } from '../../../core/auth/auth.models';
       font-size: 12px;
       font-weight: 500;
       cursor: pointer;
-      outline: none !important;
     }
 
     .dev-reset-btn:hover:not(:disabled) {
       background: rgba(215, 170, 255, 0.3);
+    }
+
+    .dev-reset-btn:focus-visible {
+      outline: 2px solid #d7aaff;
+      outline-offset: 2px;
     }
 
     .dev-panel__status {
@@ -310,6 +317,11 @@ import { UserRole } from '../../../core/auth/auth.models';
       cursor: pointer;
     }
 
+    .dev-select:focus-visible {
+      outline: 2px solid #d7aaff;
+      outline-offset: 2px;
+    }
+
     .dev-panel__error {
       margin: 0 0 0.65rem;
       font-size: 12px;
@@ -371,17 +383,14 @@ export class DeveloperPanelComponent {
     });
   }
 
-  onRoleChange(user: AdminUserRecord, event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    const nextRole = select.value as UserRole;
-
+  onRoleChange(user: AdminUserRecord, nextRole: UserRole): void {
     if (nextRole === user.role) {
       return;
     }
 
     if (!this.canAssignRole(nextRole)) {
-      select.value = user.role;
       this.usersError.set('Лише розробник може призначати роль developer.');
+      this.loadUsers();
       return;
     }
 
@@ -404,18 +413,11 @@ export class DeveloperPanelComponent {
         }
       },
       error: (err: Error) => {
-        select.value = user.role;
         this.usersError.set(err.message);
         this.updatingUserId.set(null);
         this.loadUsers();
       },
     });
-  }
-
-  switchRole(role: UserRole): void {
-    this.statusMessage.set(
-      `Роль "${role}" не перемикається локально — увійдіть під акаунтом з потрібною роллю.`
-    );
   }
 
   async resetDemo(): Promise<void> {

@@ -307,16 +307,18 @@ export class HttpAuthService {
     );
   }
 
-  changePassword(payload: PasswordChangeRequest): Observable<void> {
+  changePassword(payload: PasswordChangeRequest): Observable<{ message?: string }> {
     this.loadingSignal.set(true);
     this.errorSignal.set(null);
 
-    return this.http
-      .patch<void>(`${this.apiBase}/profile/password`, payload, { withCredentials: true })
-      .pipe(
-        catchError((err) => this.handleError(err, 'Не вдалося змінити пароль.')),
-        finalize(() => this.loadingSignal.set(false))
-      );
+    return this.requestProfileWithRetry(() =>
+      this.http.patch<{ message?: string }>(`${this.apiBase}/profile/password`, payload, {
+        withCredentials: true,
+      })
+    ).pipe(
+      catchError((err) => this.handleError(err, 'Не вдалося змінити пароль.')),
+      finalize(() => this.loadingSignal.set(false))
+    );
   }
 
   logout(): Observable<void> {

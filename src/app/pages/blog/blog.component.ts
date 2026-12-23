@@ -1,5 +1,13 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  HostListener,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { CommonModule, ViewportScroller } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -11,6 +19,14 @@ import { PostCommentsComponent } from './auth/comments/post-comments/post-commen
 import { HttpAuthService } from '../../core/auth/http-auth.service';
 import { AuthModalComponent } from './auth/auth-modal.component';
 import { DeveloperPanelComponent } from './auth/developer-panel.component';
+
+const MAX_COVER_SIZE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_COVER_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]);
 
 @Component({
   selector: 'app-blog',
@@ -72,9 +88,49 @@ export class BlogComponent implements OnInit {
     });
   }
 
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedDraft()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
   ngOnInit(): void {
     this.viewportScroller.scrollToPosition([0, 0]);
     window.scrollTo(0, 0);
+  }
+
+  private hasUnsavedDraft(): boolean {
+    if (this.isSaving() || this.isUploadingCover()) {
+      return true;
+    }
+
+    if (this.blogService.isCreateModalOpen()) {
+      return Boolean(
+        this.createTitle().trim() ||
+          this.createExcerpt().trim() ||
+          this.createContent().trim() ||
+          this.createCodeSnippet().trim() ||
+          this.createImageUrl().trim() ||
+          this.createTags().trim()
+      );
+    }
+
+    const activePost = this.blogService.activePost();
+    if (activePost && this.blogService.editingPostId() === activePost.id) {
+      return (
+        this.editTitle() !== activePost.title ||
+        this.editExcerpt() !== activePost.excerpt ||
+        this.editCategory() !== activePost.category ||
+        this.editContent() !== activePost.content.join('\n\n') ||
+        this.editCodeSnippet() !== (activePost.codeSnippet ?? '') ||
+        this.editImageUrl() !== (activePost.imageUrl ?? '') ||
+        this.editTags() !== activePost.tags.join(', ')
+      );
+    }
+
+    return false;
   }
 
   openProfileModal(): void {
@@ -127,8 +183,29 @@ export class BlogComponent implements OnInit {
       return;
     }
 
+    const setTargetError = (msg: string) => {
+      if (target === 'create') {
+        this.createError.set(msg);
+      } else {
+        this.actionError.set(msg);
+      }
+    };
+
+    if (!ALLOWED_COVER_TYPES.has(file.type)) {
+      setTargetError('Підтримуються лише формати JPG, PNG, WEBP або GIF.');
+      if (input) input.value = '';
+      return;
+    }
+
+    if (file.size > MAX_COVER_SIZE_BYTES) {
+      setTargetError('Розмір обкладинки не повинен перевищувати 5 МБ.');
+      if (input) input.value = '';
+      return;
+    }
+
     if (environment.useMockBackend) {
-      this.createError.set('Завантаження файлів доступне лише з підключеним API.');
+      setTargetError('Завантаження файлів доступне лише з підключеним API.');
+      if (input) input.value = '';
       return;
     }
 
@@ -158,11 +235,7 @@ export class BlogComponent implements OnInit {
       const message =
         (err as { error?: { message?: string } })?.error?.message ||
         'Не вдалося завантажити обкладинку.';
-      if (target === 'create') {
-        this.createError.set(message);
-      } else {
-        this.actionError.set(message);
-      }
+      setTargetError(message);
     } finally {
       this.isUploadingCover.set(false);
       if (input) {

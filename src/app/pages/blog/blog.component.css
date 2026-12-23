@@ -41,12 +41,16 @@
   letter-spacing: 1.2px;
   cursor: pointer;
   transition: all 0.25s ease;
-  outline: none !important;
 }
 
 .pill-btn:hover {
   background: rgba(255, 255, 255, 0.12);
   transform: translateY(-1px);
+}
+
+.pill-btn:focus-visible {
+  outline: 2px solid #d7aaff;
+  outline-offset: 2px;
 }
 
 .pill-btn.active {
@@ -70,7 +74,6 @@
   font-size: 13px;
   letter-spacing: 1.2px;
   min-width: 260px;
-  outline: none !important;
   transition: border-color 0.25s ease, background 0.25s ease;
 }
 
@@ -79,7 +82,9 @@
   letter-spacing: 1px;
 }
 
-.search-input:focus {
+.search-input:focus-visible {
+  outline: 2px solid #d7aaff;
+  outline-offset: 2px;
   border-color: rgba(255, 255, 255, 0.45);
   background: rgba(255, 255, 255, 0.1);
 }

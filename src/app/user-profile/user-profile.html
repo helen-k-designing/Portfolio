@@ -37,7 +37,7 @@
               name="firstName"
               type="text"
               [ngModel]="firstName()"
-              (ngModelChange)="firstName.set($event)"
+              (ngModelChange)="firstName.set($event); onProfileFieldChange()"
               required />
           </label>
 
@@ -48,7 +48,7 @@
               name="lastName"
               type="text"
               [ngModel]="lastName()"
-              (ngModelChange)="lastName.set($event)" />
+              (ngModelChange)="lastName.set($event); onProfileFieldChange()" />
           </label>
         </div>
 
@@ -92,7 +92,7 @@
             rows="3"
             placeholder="Наприклад: Frontend-розробниця та колишня дизайнерка одягу..."
             [ngModel]="bio()"
-            (ngModelChange)="bio.set($event)"></textarea>
+            (ngModelChange)="bio.set($event); onProfileFieldChange()"></textarea>
         </label>
 
         @if (errorMessage()) {
@@ -104,15 +104,77 @@
         }
 
         <div class="profile-actions">
-          <button type="submit" class="profile-save-btn" [disabled]="isSaving()">
+          <button
+            type="submit"
+            class="profile-save-btn"
+            [disabled]="isSaving() || isChangingPassword()">
             {{ isSaving() ? 'Збереження...' : 'Зберегти профіль' }}
           </button>
           <button
             type="button"
             class="profile-cancel-btn"
-            [disabled]="isSaving()"
+            [disabled]="isSaving() || isChangingPassword()"
             (click)="close()">
             Скасувати
+          </button>
+        </div>
+      </form>
+
+      <hr class="profile-divider" />
+
+      <form class="profile-form password-form" (ngSubmit)="onChangePassword()">
+        <h3 class="profile-section-title">Безпека та пароль</h3>
+
+        <label class="profile-field" for="profile-current-password">
+          <span>Поточний пароль</span>
+          <input
+            id="profile-current-password"
+            name="currentPassword"
+            type="password"
+            autocomplete="current-password"
+            [ngModel]="currentPassword()"
+            (ngModelChange)="currentPassword.set($event); onPasswordFieldChange()" />
+        </label>
+
+        <div class="profile-grid">
+          <label class="profile-field" for="profile-new-password">
+            <span>Новий пароль</span>
+            <input
+              id="profile-new-password"
+              name="newPassword"
+              type="password"
+              autocomplete="new-password"
+              placeholder="Мінімум 6 символів"
+              [ngModel]="newPassword()"
+              (ngModelChange)="newPassword.set($event); onPasswordFieldChange()" />
+          </label>
+
+          <label class="profile-field" for="profile-confirm-password">
+            <span>Підтвердіть пароль</span>
+            <input
+              id="profile-confirm-password"
+              name="confirmPassword"
+              type="password"
+              autocomplete="new-password"
+              [ngModel]="confirmPassword()"
+              (ngModelChange)="confirmPassword.set($event); onPasswordFieldChange()" />
+          </label>
+        </div>
+
+        @if (passwordError()) {
+          <p class="profile-error" role="alert">{{ passwordError() }}</p>
+        }
+
+        @if (passwordSuccess()) {
+          <p class="profile-success" role="status">{{ passwordSuccess() }}</p>
+        }
+
+        <div class="profile-actions">
+          <button
+            type="submit"
+            class="profile-secondary-btn"
+            [disabled]="isChangingPassword() || isSaving()">
+            {{ isChangingPassword() ? 'Оновлення...' : 'Оновити пароль' }}
           </button>
         </div>
       </form>

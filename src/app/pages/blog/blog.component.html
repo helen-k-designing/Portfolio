@@ -163,7 +163,11 @@
         aria-modal="true"
         aria-label="Нова стаття"
         (click)="$event.stopPropagation()">
-        <button type="button" class="close-btn" (click)="closeCreatePostModal()">✕</button>
+        <button
+          type="button"
+          class="close-btn"
+          aria-label="Закрити вікно"
+          (click)="closeCreatePostModal()">✕</button>
 
         <h2 class="modal-title">Нова стаття</h2>
 
@@ -292,7 +296,11 @@
   @if (blogService.activePost(); as post) {
     <div class="modal-backdrop" (click)="blogService.closePost()">
       <div class="modal-content" (click)="$event.stopPropagation()">
-        <button type="button" class="close-btn" (click)="blogService.closePost()">✕</button>
+        <button
+          type="button"
+          class="close-btn"
+          aria-label="Закрити вікно"
+          (click)="blogService.closePost()">✕</button>
 
         <div class="modal-top-row">
           <div class="modal-meta">
