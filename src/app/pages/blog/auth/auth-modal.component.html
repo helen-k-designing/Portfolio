@@ -65,9 +65,10 @@
               Код підтвердження надіслано на <strong>{{ pendingEmail() || email() }}</strong>.
             </p>
 
-            <label class="auth-label">
+            <label class="auth-label" for="auth-verification-code">
               Код з email
               <input
+                id="auth-verification-code"
                 type="text"
                 inputmode="numeric"
                 maxlength="6"
@@ -130,9 +131,10 @@
       } @else {
         <form class="auth-form" novalidate (ngSubmit)="submit(mode)">
           @if (mode === 'register') {
-            <label class="auth-label">
+            <label class="auth-label" for="auth-name">
               Ім’я
               <input
+                id="auth-name"
                 type="text"
                 class="auth-input"
                 name="name"
@@ -145,9 +147,10 @@
             </label>
           }
 
-          <label class="auth-label">
+          <label class="auth-label" for="auth-email">
             Email
             <input
+              id="auth-email"
               type="email"
               class="auth-input"
               name="email"
@@ -159,10 +162,11 @@
               required />
           </label>
 
-          <label class="auth-label">
+          <label class="auth-label" for="auth-password">
             Пароль
             <div class="auth-password-wrap">
               <input
+                id="auth-password"
                 [type]="showPassword() ? 'text' : 'password'"
                 class="auth-input auth-input--password"
                 name="password"
@@ -195,10 +199,11 @@
           </label>
 
           @if (mode === 'register') {
-            <label class="auth-label">
+            <label class="auth-label" for="auth-confirm-password">
               Повторіть пароль
               <div class="auth-password-wrap">
                 <input
+                  id="auth-confirm-password"
                   [type]="showConfirmPassword() ? 'text' : 'password'"
                   class="auth-input auth-input--password"
                   name="confirmPassword"

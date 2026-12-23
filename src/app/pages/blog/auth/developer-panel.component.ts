@@ -100,6 +100,8 @@ import { UserRole } from '../../../core/auth/auth.models';
 
                 <select
                   class="dev-select"
+                  [id]="'dev-role-' + user.id"
+                  [name]="'devRole_' + user.id"
                   [attr.aria-label]="'Роль для ' + user.email"
                   [disabled]="updatingUserId() === user.id"
                   [ngModel]="user.role"
