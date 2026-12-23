@@ -24,12 +24,24 @@ import {
   VerificationResponse,
 } from './auth.models';
 
-export type AuthModalMode = 'login' | 'register' | 'verify-email' | null;
+export type AuthModalMode =
+  | 'login'
+  | 'register'
+  | 'verify-email'
+  | 'forgot-password'
+  | 'reset-password'
+  | null;
 export type EmailVerificationMode = 'stub' | 'disabled' | 'live';
 
 interface AuthSessionPayload extends Partial<AuthResponse>, VerificationResponse {
   accessToken?: string;
   requiresEmailVerification?: boolean;
+}
+
+interface PasswordResetActionResponse {
+  ok?: boolean;
+  message?: string;
+  verificationMode?: EmailVerificationMode;
 }
 
 const USER_KEY = 'helen_k_http_user_v1';
@@ -203,6 +215,58 @@ export class HttpAuthService {
           }
         }),
         catchError((err) => this.handleError(err, 'Не вдалося повторно надіслати код.')),
+        finalize(() => this.loadingSignal.set(false))
+      );
+  }
+
+  forgotPassword(email: string): Observable<PasswordResetActionResponse> {
+    this.loadingSignal.set(true);
+    this.errorSignal.set(null);
+
+    return this.http
+      .post<PasswordResetActionResponse>(
+        `${this.apiBase}/auth/forgot-password`,
+        {
+          email: email.trim().toLowerCase(),
+        },
+        { withCredentials: true }
+      )
+      .pipe(
+        tap((res) => {
+          if (res?.verificationMode) {
+            this.verificationModeSignal.set(res.verificationMode);
+          }
+        }),
+        catchError((err) =>
+          this.handleError(err, 'Не вдалося надіслати запит на відновлення пароля.')
+        ),
+        finalize(() => this.loadingSignal.set(false))
+      );
+  }
+
+  resetPassword(
+    email: string,
+    code: string,
+    newPassword: string
+  ): Observable<PasswordResetActionResponse> {
+    this.loadingSignal.set(true);
+    this.errorSignal.set(null);
+
+    return this.http
+      .post<PasswordResetActionResponse>(
+        `${this.apiBase}/auth/reset-password`,
+        {
+          email: email.trim().toLowerCase(),
+          code: code.trim(),
+          newPassword,
+        },
+        { withCredentials: true }
+      )
+      .pipe(
+        tap(() => {
+          this.clearSession();
+        }),
+        catchError((err) => this.handleError(err, 'Не вдалося оновити пароль.')),
         finalize(() => this.loadingSignal.set(false))
       );
   }

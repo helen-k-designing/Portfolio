@@ -9,7 +9,11 @@
           ? 'Вхід'
           : mode === 'register'
             ? 'Реєстрація'
-            : 'Підтвердження email'
+            : mode === 'forgot-password'
+              ? 'Відновлення пароля'
+              : mode === 'reset-password'
+                ? 'Новий пароль'
+                : 'Підтвердження email'
       "
       (click)="$event.stopPropagation()">
       <button
@@ -21,7 +25,7 @@
         ✕
       </button>
 
-      @if (mode !== 'verify-email') {
+      @if (mode === 'login' || mode === 'register') {
         <div class="auth-tabs" role="tablist">
           <button
             type="button"
@@ -46,7 +50,167 @@
         </div>
       }
 
-      @if (mode === 'verify-email') {
+      @if (mode === 'forgot-password') {
+        <form class="auth-form" novalidate (ngSubmit)="requestPasswordReset()">
+          <div class="auth-stub-box" role="note">
+            <span class="auth-stub-badge">Demo / Recovery</span>
+            <p class="auth-hint">
+              Демо-версія відновлення пароля: автоматична розсилка листів може бути на паузі, але
+              сценарій запиту коду та скидання пароля підготовлено.
+            </p>
+          </div>
+
+          <label class="auth-label" for="auth-reset-email">
+            Email
+            <input
+              id="auth-reset-email"
+              type="email"
+              class="auth-input"
+              name="resetEmail"
+              autocomplete="email"
+              placeholder="name@example.com"
+              [ngModel]="email()"
+              (ngModelChange)="email.set($event); clearError()"
+              [disabled]="isSubmitting()"
+              required />
+          </label>
+
+          @if (infoMessage()) {
+            <p class="auth-info" role="status">{{ infoMessage() }}</p>
+          }
+          @if (errorMessage()) {
+            <p class="auth-error" role="alert">{{ errorMessage() }}</p>
+          }
+
+          <button type="submit" class="auth-submit" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Надсилання...' : 'Отримати код' }}
+          </button>
+
+          <div class="auth-secondary-actions">
+            <button
+              type="button"
+              class="auth-link-btn"
+              [disabled]="isSubmitting()"
+              (click)="switchMode('reset-password')">
+              Вже маю код
+            </button>
+            <button
+              type="button"
+              class="auth-link-btn"
+              [disabled]="isSubmitting()"
+              (click)="switchMode('login')">
+              Назад до входу
+            </button>
+          </div>
+        </form>
+      } @else if (mode === 'reset-password') {
+        <form class="auth-form" novalidate (ngSubmit)="confirmPasswordReset()">
+          <div class="auth-stub-box" role="note">
+            <span class="auth-stub-badge">Demo / Reset</span>
+            <p class="auth-hint">
+              Введіть email, 6-значний код та новий пароль для
+              <strong>{{ pendingEmail() || email() || 'акаунту' }}</strong>.
+            </p>
+          </div>
+
+          <label class="auth-label" for="auth-confirm-email">
+            Email
+            <input
+              id="auth-confirm-email"
+              type="email"
+              class="auth-input"
+              name="confirmEmail"
+              autocomplete="email"
+              [ngModel]="pendingEmail() || email()"
+              (ngModelChange)="pendingEmail.set($event); email.set($event); clearError()"
+              [disabled]="isSubmitting()"
+              required />
+          </label>
+
+          <label class="auth-label" for="auth-reset-code">
+            Код відновлення
+            <input
+              id="auth-reset-code"
+              type="text"
+              inputmode="numeric"
+              maxlength="6"
+              class="auth-input"
+              name="resetCode"
+              placeholder="000000"
+              [ngModel]="resetCode()"
+              (ngModelChange)="resetCode.set($event); clearError()"
+              [disabled]="isSubmitting()"
+              required />
+          </label>
+
+          <label class="auth-label" for="auth-new-password">
+            Новий пароль
+            <div class="auth-password-wrap">
+              <input
+                id="auth-new-password"
+                [type]="showNewPassword() ? 'text' : 'password'"
+                class="auth-input auth-input--password"
+                name="newPassword"
+                autocomplete="new-password"
+                placeholder="Щонайменше 6 символів"
+                [ngModel]="newPassword()"
+                (ngModelChange)="newPassword.set($event); clearError()"
+                [disabled]="isSubmitting()"
+                required />
+              <button
+                type="button"
+                class="auth-eye-btn"
+                [attr.aria-label]="showNewPassword() ? 'Сховати новий пароль' : 'Показати новий пароль'"
+                (click)="showNewPassword.set(!showNewPassword())">
+                {{ showNewPassword() ? '🙈' : '👁' }}
+              </button>
+            </div>
+          </label>
+
+          <label class="auth-label" for="auth-confirm-new-password">
+            Повторіть новий пароль
+            <input
+              id="auth-confirm-new-password"
+              [type]="showNewPassword() ? 'text' : 'password'"
+              class="auth-input"
+              name="confirmNewPassword"
+              autocomplete="new-password"
+              placeholder="Введіть новий пароль ще раз"
+              [ngModel]="confirmNewPassword()"
+              (ngModelChange)="confirmNewPassword.set($event); clearError()"
+              [disabled]="isSubmitting()"
+              required />
+          </label>
+
+          @if (infoMessage()) {
+            <p class="auth-info" role="status">{{ infoMessage() }}</p>
+          }
+          @if (errorMessage()) {
+            <p class="auth-error" role="alert">{{ errorMessage() }}</p>
+          }
+
+          <button type="submit" class="auth-submit" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Збереження...' : 'Оновити пароль' }}
+          </button>
+
+          <div class="auth-secondary-actions">
+            <button
+              type="button"
+              class="auth-link-btn"
+              [disabled]="isSubmitting()"
+              (click)="switchMode('forgot-password')">
+              Надіслати код ще раз
+            </button>
+            <button
+              type="button"
+              class="auth-link-btn"
+              [disabled]="isSubmitting()"
+              (click)="switchMode('login')">
+              Назад до входу
+            </button>
+          </div>
+        </form>
+      } @else if (mode === 'verify-email') {
         <form
           class="auth-form"
           novalidate
@@ -197,6 +361,18 @@
               </button>
             </div>
           </label>
+
+          @if (mode === 'login') {
+            <div class="auth-secondary-actions">
+              <button
+                type="button"
+                class="auth-link-btn"
+                [disabled]="isSubmitting()"
+                (click)="switchMode('forgot-password')">
+                Забули пароль?
+              </button>
+            </div>
+          }
 
           @if (mode === 'register') {
             <label class="auth-label" for="auth-confirm-password">
