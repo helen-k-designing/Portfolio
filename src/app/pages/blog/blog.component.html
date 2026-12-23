@@ -407,7 +407,7 @@
   <app-auth-modal />
 
   <!-- Модальне вікно профілю користувача -->
-  @if (isProfileModalOpen() && httpAuth.currentUser()) {
+  @if (httpAuth.isProfileModalOpen() && httpAuth.currentUser()) {
     <app-user-profile
       (closed)="closeProfileModal()"
       (saved)="closeProfileModal()"

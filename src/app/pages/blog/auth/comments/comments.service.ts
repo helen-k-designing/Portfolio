@@ -5,17 +5,6 @@ import { UserRole } from '../../../../core/auth/auth.models';
 const STORAGE_KEY = 'helen_k_blog_comments_v1';
 const CLEARED_FLAG_KEY = 'helen_k_blog_comments_cleared_v1';
 
-const INITIAL_COMMENTS: BlogComment[] = [
-  {
-    id: 'init-1',
-    postId: 1,
-    authorName: 'Оксана',
-    authorRole: 'user',
-    text: 'Дуже влучне порівняння сіток і лекал — одразу зрозуміліше, чому варто мислити пропорціями, а не фіксованими пікселями.',
-    createdAt: '2026-11-14T12:00:00.000Z',
-  },
-];
-
 @Injectable({
   providedIn: 'root',
 })
@@ -71,10 +60,9 @@ export class CommentsService {
   }
 
   resetToInitial(): void {
-    const seeded = [...INITIAL_COMMENTS];
-    this.commentsSignal.set(seeded);
+    this.commentsSignal.set([]);
     this.clearFlag(CLEARED_FLAG_KEY);
-    this.saveToStorage(seeded);
+    this.removeStorage(STORAGE_KEY);
   }
 
   private normalizeComment(raw: unknown): BlogComment | null {
@@ -125,7 +113,7 @@ export class CommentsService {
 
   private loadInitialComments(): BlogComment[] {
     if (typeof localStorage === 'undefined') {
-      return [...INITIAL_COMMENTS];
+      return [];
     }
 
     try {
@@ -135,21 +123,19 @@ export class CommentsService {
 
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) {
-        return [...INITIAL_COMMENTS];
+        return [];
       }
 
       const parsed: unknown = JSON.parse(raw);
       if (!Array.isArray(parsed)) {
-        return [...INITIAL_COMMENTS];
+        return [];
       }
 
-      const normalized = parsed
+      return parsed
         .map((entry) => this.normalizeComment(entry))
         .filter((entry): entry is BlogComment => entry !== null);
-
-      return normalized.length > 0 ? normalized : [...INITIAL_COMMENTS];
     } catch {
-      return [...INITIAL_COMMENTS];
+      return [];
     }
   }
 

@@ -35,8 +35,6 @@ export class BlogComponent implements OnInit {
   readonly blogService = inject(BlogService);
   readonly httpAuth = inject(HttpAuthService);
 
-  readonly isProfileModalOpen = signal(false);
-
   readonly canManagePosts = computed(() => this.httpAuth.canManagePosts());
 
   readonly editTitle = signal('');
@@ -71,15 +69,15 @@ export class BlogComponent implements OnInit {
   }
 
   openProfileModal(): void {
-    this.isProfileModalOpen.set(true);
+    this.httpAuth.openProfileModal();
   }
 
   closeProfileModal(): void {
-    this.isProfileModalOpen.set(false);
+    this.httpAuth.closeProfileModal();
   }
 
   logout(): void {
-    this.isProfileModalOpen.set(false);
+    this.httpAuth.closeProfileModal();
     this.blogService.closeCreateModal();
     this.httpAuth.logout().subscribe({ error: () => {} });
   }

@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { UserRole } from '../../../../../core/auth/auth.models';
 import { HttpAuthService } from '../../../../../core/auth/http-auth.service';
 import { CommentsService } from '../comments.service';
 
@@ -32,7 +33,7 @@ export class PostCommentsComponent {
     this.submittedNotice.set(false);
 
     const user = this.httpAuth.currentUser();
-    if (!user) {
+    if (!user || !this.httpAuth.canComment()) {
       this.errorMessage.set('Увійдіть або зареєструйтеся, щоб залишити коментар.');
       return;
     }
@@ -46,7 +47,9 @@ export class PostCommentsComponent {
     this.isSubmitting.set(true);
 
     try {
-      const authorRole = user.role === 'guest' ? undefined : user.role;
+      const authorRole: Exclude<UserRole, 'guest'> =
+        user.role === 'admin' || user.role === 'developer' ? user.role : 'user';
+
       const added = this.commentsService.addComment(
         this.postId(),
         user.name,

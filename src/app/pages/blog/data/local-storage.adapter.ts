@@ -1,4 +1,5 @@
 import { BlogComment, BlogPost } from '../blog.model';
+import { UserRole } from '../../../core/auth/auth.models';
 
 export interface BlogStorageAdapter {
   getPosts(): Promise<BlogPost[]>;
@@ -13,6 +14,7 @@ export interface BlogStorageAdapter {
 const POSTS_STORAGE_KEY = 'helen_k_blog_posts_v1';
 const LIKED_IDS_STORAGE_KEY = 'helen_k_blog_liked_ids_v1';
 const COMMENTS_STORAGE_KEY = 'helen_k_blog_comments_v1';
+const COMMENTS_CLEARED_FLAG_KEY = 'helen_k_blog_comments_cleared_v1';
 
 export class LocalStorageAdapter implements BlogStorageAdapter {
   constructor(private readonly defaultPosts: BlogPost[] = []) {}
@@ -74,6 +76,7 @@ export class LocalStorageAdapter implements BlogStorageAdapter {
 
     const all = this.readAllComments();
     const updated = [nextComment, ...all];
+    this.removeStorage(COMMENTS_CLEARED_FLAG_KEY);
     this.writeStorage(COMMENTS_STORAGE_KEY, JSON.stringify(updated));
     return nextComment;
   }
@@ -82,17 +85,74 @@ export class LocalStorageAdapter implements BlogStorageAdapter {
     this.removeStorage(POSTS_STORAGE_KEY);
     this.removeStorage(LIKED_IDS_STORAGE_KEY);
     this.removeStorage(COMMENTS_STORAGE_KEY);
+    this.writeStorage(COMMENTS_CLEARED_FLAG_KEY, '1');
+  }
+
+  private normalizeComment(raw: unknown): BlogComment | null {
+    if (!raw || typeof raw !== 'object') {
+      return null;
+    }
+
+    const item = raw as Record<string, unknown>;
+    const authorName =
+      typeof item['authorName'] === 'string' && item['authorName'].trim()
+        ? item['authorName'].trim()
+        : typeof item['author'] === 'string' && item['author'].trim()
+          ? item['author'].trim()
+          : null;
+
+    const text = typeof item['text'] === 'string' ? item['text'] : null;
+    const postId = item['postId'];
+    const id = item['id'];
+    const createdAt =
+      typeof item['createdAt'] === 'string' && item['createdAt']
+        ? item['createdAt']
+        : new Date().toISOString();
+
+    if (
+      (typeof id !== 'string' && typeof id !== 'number') ||
+      (typeof postId !== 'string' && typeof postId !== 'number') ||
+      !authorName ||
+      text === null
+    ) {
+      return null;
+    }
+
+    const roleRaw = item['authorRole'];
+    const authorRole: Exclude<UserRole, 'guest'> =
+      roleRaw === 'admin' || roleRaw === 'developer' || roleRaw === 'user'
+        ? roleRaw
+        : 'user';
+
+    return {
+      id: String(id),
+      postId: postId as string | number,
+      authorName,
+      authorRole,
+      text,
+      createdAt,
+    };
   }
 
   private readAllComments(): BlogComment[] {
+    if (this.readStorage(COMMENTS_CLEARED_FLAG_KEY) === '1') {
+      return [];
+    }
+
     const raw = this.readStorage(COMMENTS_STORAGE_KEY);
     if (!raw) {
       return [];
     }
 
     try {
-      const parsed = JSON.parse(raw) as BlogComment[];
-      return Array.isArray(parsed) ? parsed : [];
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) {
+        return [];
+      }
+
+      return parsed
+        .map((entry) => this.normalizeComment(entry))
+        .filter((entry): entry is BlogComment => entry !== null);
     } catch {
       return [];
     }

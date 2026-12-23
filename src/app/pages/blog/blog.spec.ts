@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { AuthUser, getPermissionsForRole, UserRole } from '../../core/auth/auth.models';
-import { HttpAuthService } from '../../core/auth/http-auth.service';
+import { AuthModalMode, EmailVerificationMode, HttpAuthService } from '../../core/auth/http-auth.service';
 import { BlogComponent } from './blog.component';
 
 type AuthenticatedUser = AuthUser & { role: Exclude<UserRole, 'guest'> };
@@ -23,8 +23,11 @@ describe('Blog', () => {
 
   const userSignal = signal<AuthUser | null>(null);
   const accessTokenSignal = signal<string | null>(null);
-  const authModalMode = signal<'login' | 'register' | null>(null);
+  const authModalMode = signal<AuthModalMode>(null);
   const isProfileModalOpen = signal(false);
+  const verificationMode = signal<EmailVerificationMode>('stub');
+  const requiresEmailVerification = signal(false);
+  const resendAvailableAt = signal<number | null>(null);
 
   const currentRole = computed<UserRole>(() => userSignal()?.role ?? 'guest');
   const permissions = computed(() => getPermissionsForRole(currentRole()));
@@ -32,6 +35,9 @@ describe('Blog', () => {
   const httpAuthMock = {
     currentUser: userSignal.asReadonly(),
     accessToken: accessTokenSignal.asReadonly(),
+    verificationMode: verificationMode.asReadonly(),
+    requiresEmailVerification: requiresEmailVerification.asReadonly(),
+    resendAvailableAt: resendAvailableAt.asReadonly(),
     loading: signal(false).asReadonly(),
     error: signal<string | null>(null).asReadonly(),
     authModalMode,
@@ -45,7 +51,7 @@ describe('Blog', () => {
     canManagePosts: computed(() => permissions().canManagePosts),
     canModerateComments: computed(() => permissions().canModerateComments),
     canAccessDeveloperTools: computed(() => permissions().canAccessDeveloperTools),
-    openModal: vi.fn((mode: 'login' | 'register') => {
+    openModal: vi.fn((mode: Exclude<AuthModalMode, null>) => {
       isProfileModalOpen.set(false);
       authModalMode.set(mode);
     }),
@@ -71,6 +77,9 @@ describe('Blog', () => {
     accessTokenSignal.set(null);
     authModalMode.set(null);
     isProfileModalOpen.set(false);
+    verificationMode.set('stub');
+    requiresEmailVerification.set(false);
+    resendAvailableAt.set(null);
     vi.clearAllMocks();
 
     await TestBed.configureTestingModule({

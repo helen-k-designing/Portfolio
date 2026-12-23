@@ -9,6 +9,7 @@
 # Dependencies
 /node_modules
 server/node_modules
+src/server/node_modules/
 npm-debug.log*
 yarn-error.log*
 pnpm-debug.log*
@@ -20,9 +21,20 @@ pnpm-debug.log*
 server/.env
 server/.env.*
 !server/.env.example
+src/server/.env
+src/server/.env.*
+!src/server/.env.example
 
-# Local backend runtime data (if db.json is runtime-only; remove if you want db.json tracked)
+# Local backend runtime data
+db.json
+session.json
+sessions.json
 server/db.json
+server/session.json
+server/sessions.json
+src/server/db.json
+src/server/session.json
+src/server/sessions.json
 
 # IDEs and editors
 .idea/
@@ -55,4 +67,3 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
-src/server/node_modules/

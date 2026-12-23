@@ -47,6 +47,7 @@ export interface AuthUser {
   name: string;
   email: string;
   role: UserRole;
+  emailVerified?: boolean;
   firstName?: string;
   lastName?: string;
   birthDate?: string;
@@ -78,7 +79,6 @@ export interface PasswordChangeRequest {
   newPassword: string;
 }
 
-
 export interface RegisterResponse {
   requiresEmailVerification: boolean;
   email: string;
@@ -92,4 +92,13 @@ export interface VerifyEmailRequest {
 
 export interface ResendVerificationRequest {
   email: string;
+}
+
+export interface VerificationResponse {
+  ok?: boolean;
+  sent?: boolean;
+  verificationMode?: 'stub' | 'disabled' | 'live';
+  verificationReason?: string | null;
+  resendAvailableAt?: number;
+  message?: string;
 }

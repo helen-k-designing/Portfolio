@@ -1,59 +1,30 @@
-# NewPortfolio
+Angular Portfolio
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.2.6.
+Навчальний проєкт портфоліо на Angular із розділом блогу, авторизацією та інтеграцією з окремим Express-бекендом (portfolio-api).
 
-## Development server
+Архітектура
 
-To start a local development server, run:
+Frontend: Angular (може розгортатися на GitHub Pages або Cloudflare Pages).
 
-```bash
-ng serve
-```
+Backend: окремий репозиторій portfolio-api на Node.js/Express (наприклад, на безкоштовному тарифі Render), який відповідає за авторизацію, сесії, CSRF-перевірки та базові маршрути API.
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Налаштування оточення
 
-## Code scaffolding
+Перед збіркою або запуском перевір параметри у файлах environment*.ts:
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+apiBaseUrl — URL розгорнутого бекенду (або локальний проксі /api під час розробки).
 
-```bash
-ng generate component component-name
-```
+useMockBackend — режим роботи клієнта (мокані дані чи реальний запит до API).
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Локальний запуск
 
-```bash
-ng generate --help
-```
+npm ci
+npm start
 
-## Building
+Демо-режим і обмеження (для здачі курсу)
 
-To build the project run:
+Реєстрація та вхід працюють без зовнішньої верифікації пошти (EMAIL_VERIFICATION_MODE=disabled на боці API).
 
-```bash
-ng build
-```
+Редагування постів у цьому стані винесене в демо/обмежений режим: на безкоштовному хостингу з ефемерним диском зміни в JSON-файлах бекенду не гарантують постійного збереження після перезапуску.
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Демо-акаунти призначені лише для навчальної перевірки.

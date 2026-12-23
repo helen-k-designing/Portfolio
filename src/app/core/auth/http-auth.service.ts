@@ -21,22 +21,25 @@ import {
   ProfileResponse,
   ProfileUpdateRequest,
   UserRole,
+  VerificationResponse,
 } from './auth.models';
 
 export type AuthModalMode = 'login' | 'register' | 'verify-email' | null;
 export type EmailVerificationMode = 'stub' | 'disabled' | 'live';
 
-interface AuthSessionPayload extends Partial<AuthResponse> {
+interface AuthSessionPayload extends Partial<AuthResponse>, VerificationResponse {
   accessToken?: string;
-  verificationMode?: EmailVerificationMode;
   requiresEmailVerification?: boolean;
 }
 
-const ACCESS_TOKEN_KEY = 'helen_k_access_token_v1';
-const REFRESH_TOKEN_KEY = 'helen_k_refresh_token_v1';
 const USER_KEY = 'helen_k_http_user_v1';
 
-const LEGACY_STORAGE_KEYS = ['helen_k_auth_user_v1', 'helen_k_users_db_v1'] as const;
+const LEGACY_STORAGE_KEYS = [
+  'helen_k_auth_user_v1',
+  'helen_k_users_db_v1',
+  'helen_k_refresh_token_v1',
+  'helen_k_access_token_v1',
+] as const;
 const SILENT_REFRESH_COOLDOWN_MS = 10_000;
 
 @Injectable({
@@ -47,10 +50,13 @@ export class HttpAuthService {
   private readonly apiBase = (environment.apiBaseUrl || '/api').replace(/\/+$/, '');
 
   private readonly userSignal = signal<AuthUser | null>(this.readStorage<AuthUser>(USER_KEY));
-  private readonly accessTokenSignal = signal<string | null>(this.readToken(ACCESS_TOKEN_KEY));
-  private readonly refreshTokenSignal = signal<string | null>(this.readToken(REFRESH_TOKEN_KEY));
+  private readonly accessTokenSignal = signal<string | null>(null);
+  private readonly hasSessionCookieSignal = signal<boolean>(
+    this.readStorage<AuthUser>(USER_KEY) !== null
+  );
   private readonly verificationModeSignal = signal<EmailVerificationMode>('stub');
   private readonly requiresEmailVerificationSignal = signal<boolean>(false);
+  private readonly resendAvailableAtSignal = signal<number | null>(null);
   private readonly loadingSignal = signal(false);
   private readonly errorSignal = signal<string | null>(null);
 
@@ -64,6 +70,7 @@ export class HttpAuthService {
   readonly accessToken = this.accessTokenSignal.asReadonly();
   readonly verificationMode = this.verificationModeSignal.asReadonly();
   readonly requiresEmailVerification = this.requiresEmailVerificationSignal.asReadonly();
+  readonly resendAvailableAt = this.resendAvailableAtSignal.asReadonly();
   readonly loading = this.loadingSignal.asReadonly();
   readonly error = this.errorSignal.asReadonly();
 
@@ -79,6 +86,10 @@ export class HttpAuthService {
   readonly canManagePosts = computed(() => this.permissions().canManagePosts);
   readonly canModerateComments = computed(() => this.permissions().canModerateComments);
   readonly canAccessDeveloperTools = computed(() => this.permissions().canAccessDeveloperTools);
+
+  constructor() {
+    this.cleanupLegacyStorage();
+  }
 
   openModal(mode: Exclude<AuthModalMode, null>): void {
     this.isProfileModalOpen.set(false);
@@ -106,10 +117,14 @@ export class HttpAuthService {
     this.errorSignal.set(null);
 
     return this.http
-      .post<AuthSessionPayload>(`${this.apiBase}/auth/login`, {
-        email: email.trim().toLowerCase(),
-        password,
-      })
+      .post<AuthSessionPayload>(
+        `${this.apiBase}/auth/login`,
+        {
+          email: email.trim().toLowerCase(),
+          password,
+        },
+        { withCredentials: true }
+      )
       .pipe(
         tap((res) => this.applySession(res)),
         map((res) => res.user as AuthUser),
@@ -123,11 +138,15 @@ export class HttpAuthService {
     this.errorSignal.set(null);
 
     return this.http
-      .post<AuthSessionPayload>(`${this.apiBase}/auth/register`, {
-        name: name.trim(),
-        email: email.trim().toLowerCase(),
-        password,
-      })
+      .post<AuthSessionPayload>(
+        `${this.apiBase}/auth/register`,
+        {
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          password,
+        },
+        { withCredentials: true }
+      )
       .pipe(
         tap((res) => this.applySession(res)),
         map((res) => res.user ?? null),
@@ -141,14 +160,19 @@ export class HttpAuthService {
     this.errorSignal.set(null);
 
     return this.http
-      .post<AuthSessionPayload>(`${this.apiBase}/auth/verify-email`, {
-        email: email.trim().toLowerCase(),
-        code: code.trim(),
-      })
+      .post<AuthSessionPayload>(
+        `${this.apiBase}/auth/verify-email`,
+        {
+          email: email.trim().toLowerCase(),
+          code: code.trim(),
+        },
+        { withCredentials: true }
+      )
       .pipe(
         tap((res) => {
           this.applySession(res);
           this.requiresEmailVerificationSignal.set(false);
+          this.resendAvailableAtSignal.set(null);
         }),
         map((res) => res.user ?? null),
         catchError((err) => this.handleError(err, 'Невірний або прострочений код підтвердження.')),
@@ -156,23 +180,34 @@ export class HttpAuthService {
       );
   }
 
-  resendVerificationCode(email: string): Observable<void> {
+  resendVerificationCode(email: string): Observable<VerificationResponse> {
     this.loadingSignal.set(true);
     this.errorSignal.set(null);
 
     return this.http
-      .post<void>(`${this.apiBase}/auth/resend-verification`, {
-        email: email.trim().toLowerCase(),
-      })
+      .post<VerificationResponse>(
+        `${this.apiBase}/auth/resend-verification`,
+        {
+          email: email.trim().toLowerCase(),
+        },
+        { withCredentials: true }
+      )
       .pipe(
+        tap((res) => {
+          if (res?.verificationMode) {
+            this.verificationModeSignal.set(res.verificationMode);
+          }
+          if (typeof res?.resendAvailableAt === 'number') {
+            this.resendAvailableAtSignal.set(res.resendAvailableAt);
+          }
+        }),
         catchError((err) => this.handleError(err, 'Не вдалося повторно надіслати код.')),
         finalize(() => this.loadingSignal.set(false))
       );
   }
 
   refreshTokens(): Observable<AuthTokens | null> {
-    const refreshToken = this.refreshTokenSignal();
-    if (!refreshToken) {
+    if (!this.hasSessionCookieSignal() && !this.userSignal()) {
       this.clearSession();
       return of(null);
     }
@@ -181,10 +216,14 @@ export class HttpAuthService {
       return this.refreshInFlight$;
     }
 
+    const headers = new HttpHeaders({ 'X-Requested-With': 'XMLHttpRequest' });
+
     this.refreshInFlight$ = this.http
-      .post<AuthSessionPayload>(`${this.apiBase}/auth/refresh`, {
-        refreshToken,
-      })
+      .post<AuthSessionPayload>(
+        `${this.apiBase}/auth/refresh`,
+        {},
+        { headers, withCredentials: true }
+      )
       .pipe(
         tap((res) => {
           this.applySession(res);
@@ -194,12 +233,12 @@ export class HttpAuthService {
           res.accessToken
             ? {
                 accessToken: res.accessToken,
-                refreshToken: res.refreshToken ?? refreshToken,
+                refreshToken: '',
               }
             : null
         ),
         catchError((err: HttpErrorResponse) => {
-          if (err.status === 401 || err.status === 403) {
+          if (err.status === 401 || err.status === 403 || err.status === 400) {
             this.clearSession();
           }
           return of(null);
@@ -214,7 +253,7 @@ export class HttpAuthService {
   }
 
   silentRefresh(): Observable<boolean> {
-    if (!this.refreshTokenSignal()) {
+    if (!this.hasSessionCookieSignal() && !this.userSignal()) {
       return of(false);
     }
 
@@ -223,7 +262,14 @@ export class HttpAuthService {
       return of(this.isAuthenticated());
     }
 
-    return this.refreshTokens().pipe(map((tokens) => tokens !== null));
+    return this.refreshTokens().pipe(
+      tap((tokens) => {
+        if (!tokens) {
+          this.clearSession();
+        }
+      }),
+      map((tokens) => tokens !== null)
+    );
   }
 
   fetchProfile(): Observable<AuthUser> {
@@ -231,7 +277,7 @@ export class HttpAuthService {
     this.errorSignal.set(null);
 
     return this.requestProfileWithRetry(() =>
-      this.http.get<ProfileResponse>(`${this.apiBase}/profile`)
+      this.http.get<ProfileResponse>(`${this.apiBase}/profile`, { withCredentials: true })
     ).pipe(
       map((res) => res.user),
       tap((user) => {
@@ -248,7 +294,7 @@ export class HttpAuthService {
     this.errorSignal.set(null);
 
     return this.requestProfileWithRetry(() =>
-      this.http.patch<ProfileResponse>(`${this.apiBase}/profile`, payload)
+      this.http.patch<ProfileResponse>(`${this.apiBase}/profile`, payload, { withCredentials: true })
     ).pipe(
       map((res) => res.user),
       tap((user) => {
@@ -265,33 +311,37 @@ export class HttpAuthService {
     this.loadingSignal.set(true);
     this.errorSignal.set(null);
 
-    return this.http.patch<void>(`${this.apiBase}/profile/password`, payload).pipe(
-      catchError((err) => this.handleError(err, 'Не вдалося змінити пароль.')),
-      finalize(() => this.loadingSignal.set(false))
-    );
+    return this.http
+      .patch<void>(`${this.apiBase}/profile/password`, payload, { withCredentials: true })
+      .pipe(
+        catchError((err) => this.handleError(err, 'Не вдалося змінити пароль.')),
+        finalize(() => this.loadingSignal.set(false))
+      );
   }
 
   logout(): Observable<void> {
-    const refreshToken = this.refreshTokenSignal();
     const accessToken = this.accessTokenSignal();
     this.clearSession();
     this.errorSignal.set(null);
     this.lastSilentRefreshAt = 0;
 
-    if (!refreshToken && !accessToken) {
-      return of(void 0);
+    let headers = new HttpHeaders({ 'X-Requested-With': 'XMLHttpRequest' });
+    if (accessToken) {
+      headers = headers.set('Authorization', `Bearer ${accessToken}`);
     }
 
-    const headers = accessToken
-      ? new HttpHeaders({ Authorization: `Bearer ${accessToken}` })
-      : undefined;
-
     return this.http
-      .post<void>(`${this.apiBase}/auth/logout`, { refreshToken }, { headers })
+      .post<void>(`${this.apiBase}/auth/logout`, {}, { headers, withCredentials: true })
       .pipe(catchError(() => of(void 0)));
   }
 
   private handleError(err: unknown, fallback: string): Observable<never> {
+    if (err instanceof HttpErrorResponse && err.error && typeof err.error === 'object') {
+      const resendAt = (err.error as VerificationResponse).resendAvailableAt;
+      if (typeof resendAt === 'number') {
+        this.resendAvailableAtSignal.set(resendAt);
+      }
+    }
     const message = this.extractErrorMessage(err, fallback);
     this.errorSignal.set(message);
     return throwError(() => new Error(message));
@@ -325,7 +375,7 @@ export class HttpAuthService {
   private requestProfileWithRetry<T>(requestFn: () => Observable<T>): Observable<T> {
     return requestFn().pipe(
       catchError((err: HttpErrorResponse) => {
-        if (err.status !== 401 || !this.refreshTokenSignal()) {
+        if (err.status !== 401 || (!this.hasSessionCookieSignal() && !this.userSignal())) {
           return throwError(() => err);
         }
 
@@ -344,7 +394,6 @@ export class HttpAuthService {
   private applySession(res: AuthSessionPayload): void {
     const nextUser = res.user ?? this.userSignal();
     const nextAccess = res.accessToken ?? this.accessTokenSignal();
-    const nextRefresh = res.refreshToken ?? this.refreshTokenSignal();
 
     if (res.verificationMode) {
       this.verificationModeSignal.set(res.verificationMode);
@@ -352,19 +401,19 @@ export class HttpAuthService {
     if (typeof res.requiresEmailVerification === 'boolean') {
       this.requiresEmailVerificationSignal.set(res.requiresEmailVerification);
     }
+    if (typeof res.resendAvailableAt === 'number') {
+      this.resendAvailableAtSignal.set(res.resendAvailableAt);
+    }
 
     this.userSignal.set(nextUser);
+    this.hasSessionCookieSignal.set(Boolean(nextUser || nextAccess));
+
     if (nextAccess) {
       this.accessTokenSignal.set(nextAccess);
-      this.writeToken(ACCESS_TOKEN_KEY, nextAccess);
     }
-    this.refreshTokenSignal.set(nextRefresh);
 
     if (nextUser) {
       this.writeStorage(USER_KEY, nextUser);
-    }
-    if (nextRefresh) {
-      this.writeToken(REFRESH_TOKEN_KEY, nextRefresh);
     }
   }
 
@@ -372,33 +421,17 @@ export class HttpAuthService {
     this.isProfileModalOpen.set(false);
     this.userSignal.set(null);
     this.accessTokenSignal.set(null);
-    this.refreshTokenSignal.set(null);
+    this.hasSessionCookieSignal.set(false);
     this.requiresEmailVerificationSignal.set(false);
+    this.resendAvailableAtSignal.set(null);
 
     this.removeStorage(USER_KEY);
-    this.removeStorage(ACCESS_TOKEN_KEY);
-    this.removeStorage(REFRESH_TOKEN_KEY);
+    this.cleanupLegacyStorage();
+  }
 
+  private cleanupLegacyStorage(): void {
     for (const legacyKey of LEGACY_STORAGE_KEYS) {
       this.removeStorage(legacyKey);
-    }
-  }
-
-  private readToken(key: string): string | null {
-    if (typeof localStorage === 'undefined') return null;
-    try {
-      return localStorage.getItem(key);
-    } catch {
-      return null;
-    }
-  }
-
-  private writeToken(key: string, value: string): void {
-    if (typeof localStorage === 'undefined') return;
-    try {
-      localStorage.setItem(key, value);
-    } catch {
-      // Ігноруємо помилки сховища
     }
   }
 

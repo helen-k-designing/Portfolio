@@ -5,51 +5,57 @@
   </header>
 
   @if (httpAuth.currentUser(); as user) {
-    <form class="comment-form" (ngSubmit)="onSubmit()" novalidate>
-      <div class="form-field">
-        <label for="comment-author">Ім’я</label>
-        <input
-          id="comment-author"
-          name="authorName"
-          type="text"
-          [ngModel]="user.name"
-          [ngModelOptions]="{ standalone: true }"
-          readonly
-          maxlength="60"
-        />
+    @if (httpAuth.canComment()) {
+      <form class="comment-form" (ngSubmit)="onSubmit()" novalidate>
+        <div class="form-field">
+          <label for="comment-author">Ім’я</label>
+          <input
+            id="comment-author"
+            name="authorName"
+            type="text"
+            [ngModel]="user.name"
+            [ngModelOptions]="{ standalone: true }"
+            readonly
+            maxlength="60"
+          />
+        </div>
+
+        <div class="form-field">
+          <label for="comment-body">Коментар</label>
+          <textarea
+            id="comment-body"
+            name="commentText"
+            rows="4"
+            [ngModel]="commentText()"
+            (ngModelChange)="commentText.set($event)"
+            [disabled]="isSubmitting()"
+            placeholder="Поділіться думками, запитаннями чи власним досвідом..."
+            maxlength="1000"
+          ></textarea>
+        </div>
+
+        @if (errorMessage()) {
+          <p class="form-error" role="alert">{{ errorMessage() }}</p>
+        }
+
+        @if (submittedNotice()) {
+          <p class="form-success" role="status">Коментар додано.</p>
+        }
+
+        <div class="form-actions">
+          <button
+            type="submit"
+            class="comment-submit-btn"
+            [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Публікація...' : 'Опублікувати' }}
+          </button>
+        </div>
+      </form>
+    } @else {
+      <div class="comment-auth-gate">
+        <p>Ваш акаунт наразі не має прав на публікацію коментарів.</p>
       </div>
-
-      <div class="form-field">
-        <label for="comment-body">Коментар</label>
-        <textarea
-          id="comment-body"
-          name="commentText"
-          rows="4"
-          [ngModel]="commentText()"
-          (ngModelChange)="commentText.set($event)"
-          [disabled]="isSubmitting()"
-          placeholder="Поділіться думками, запитаннями чи власним досвідом..."
-          maxlength="1000"
-        ></textarea>
-      </div>
-
-      @if (errorMessage()) {
-        <p class="form-error" role="alert">{{ errorMessage() }}</p>
-      }
-
-      @if (submittedNotice()) {
-        <p class="form-success" role="status">Коментар додано.</p>
-      }
-
-      <div class="form-actions">
-        <button
-          type="submit"
-          class="comment-submit-btn"
-          [disabled]="isSubmitting()">
-          {{ isSubmitting() ? 'Публікація...' : 'Опублікувати' }}
-        </button>
-      </div>
-    </form>
+    }
   } @else {
     <div class="comment-auth-gate">
       <p>Залишати коментарі можуть лише зареєстровані користувачі. Гостям доступні лайки на статтях.</p>
